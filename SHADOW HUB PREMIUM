@@ -1518,7 +1518,7 @@ local function createLinkButton(parentPage, labelText, linkUrl)
 end
 
 createLinkButton(TabLinks, "▶️ Copy YouTube Link", "https://www.youtube.com/@shadowandsasukeplayz")
-createLinkButton(TabLinks, "💬 Copy Discord Server Link", "https://discord.gg/RDTduRUfc")
-createLinkButton(TabLinks, "💬 Copy WhatsApp Group Link", "https://chat.whatsapp.com/EtPc8A0GsMbIxpJH17asE2?s=sh&p=a&iam=2")
+createLinkButton(TabLinks, "💬 Copy Discord Server Link", "https://discord.gg/JR7AZZJJF")
+createLinkButton(TabLinks, "💬 Copy WhatsApp Group Link", "https://chat.whatsapp.com/Fu4EBV9jYn2LhBFzG20Mkk?s=cl&p=a&iam=2")
 
 print("✅ [SHADOW HUB PREMIUM] Fully Optimized & Lag-Free Edition Successfully Loaded!")
