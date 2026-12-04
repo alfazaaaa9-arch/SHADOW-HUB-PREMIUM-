@@ -1,6 +1,6 @@
 -- ============================================================
--- SHADOW HUB PREMIUM - ULTIMATE UI (OPTIMIZED LAG-FREE EDITION)
--- Theme: Black & Dynamic RGB Minimalist Premium
+-- SHADOW HUB PREMIUM - CUSTOM UI & BUFFED EDITION
+-- Theme: Obsidian Glass & Dynamic RGB Accent
 -- Owner: ITZ_SHADOW7862
 -- ============================================================
 
@@ -12,1513 +12,1413 @@ local CoreGui = game:GetService("CoreGui")
 local Workspace = game:GetService("Workspace")
 local TextChatService = game:GetService("TextChatService")
 local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
-local OWNER_NAME = "ITZ_SHADOW7862"
+local OWNER_ACCOUNTS = {
+	"itz_shadow7862",
+	"secret_shadowd",
+}
 
--- Clean up Old UIs safely
+-- Clean up old UIs safely
 local uiNames = {
-    "ShadowHubUI", "ShadowGMUI", "EaterUI", "ShadowAutoHealUI", 
-    "ShadowFastAutoEatUI", "VoxelKillAura", "ShadowHubGuiSystem", 
-    "XhunterXHubGui", "ShadowHubUltra", "ShadowHubTriple", 
-    "EaterUI_V12_Fixed", "AutoHealUI"
+	"ShadowHubUI", "ShadowGMUI", "EaterUI", "ShadowAutoHealUI",
+	"ShadowFastAutoEatUI", "VoxelKillAura", "ShadowHubGuiSystem",
+	"XhunterXHubGui", "ShadowHubUltra", "ShadowHubTriple",
+	"EaterUI_V12_Fixed", "AutoHealUI", "ShadowHubCustomUI"
 }
 for _, name in ipairs(uiNames) do
-    if CoreGui:FindFirstChild(name) then
-        CoreGui[name]:Destroy()
-    end
+	local old = CoreGui:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
 end
 
--- Cleanup old Dupe Mode connections if any
+-- Clean up old Dupe Mode connections if any
 if _G.a then
-    for _, v in pairs(_G.a) do
-        v:Disconnect()
-    end
-    _G.a = nil
+	for _, v in pairs(_G.a) do
+		if typeof(v) == "RBXScriptConnection" then
+			v:Disconnect()
+		end
+	end
+	_G.a = nil
 end
 
--- Optimized Dynamic Rainbow RGB Color Generator (Zero lag tick limiter)
-local rgbColor = Color3.new(1, 1, 1)
-local lastUpdate = 0
+-- Shared Dynamic RGB State (Single Heartbeat Loop)
+local rgbColor = Color3.fromHSV(0, 1, 1)
+local rgbBindings = {}
+local lastRgbTick = 0
+
+local function bindRgb(instance, property)
+	table.insert(rgbBindings, { obj = instance, prop = property })
+	pcall(function()
+		instance[property] = rgbColor
+	end)
+end
+
 RunService.Heartbeat:Connect(function()
-    local t = tick()
-    if t - lastUpdate >= 0.05 then
-        lastUpdate = t
-        local hue = (t % 5) / 5
-        rgbColor = Color3.fromHSV(hue, 1, 1)
-    end
+	local now = os.clock()
+	if now - lastRgbTick >= 0.04 then
+		lastRgbTick = now
+		local hue = (now * 0.22) % 1
+		rgbColor = Color3.fromHSV(hue, 0.85, 1)
+		for i = #rgbBindings, 1, -1 do
+			local entry = rgbBindings[i]
+			if entry.obj and entry.obj.Parent then
+				pcall(function()
+					entry.obj[entry.prop] = rgbColor
+				end)
+			else
+				table.remove(rgbBindings, i)
+			end
+		end
+	end
 end)
 
 -- Notification System
 local function sendChatNotification(msg)
-    pcall(function()
-        if TextChatService and TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
-            local textChannel = TextChatService.TextChannels.RBXGeneral
-            if textChannel then
-                textChannel:SendAsync(msg)
-            end
-        else
-            StarterGui:SetCore("ChatMakeSystemMessage", {
-                Text = msg,
-                Color = rgbColor,
-                Font = Enum.Font.SourceSansBold,
-                FontSize = Enum.FontSize.Size18
-            })
-        end
-    end)
+	pcall(function()
+		if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+			local channels = TextChatService:FindFirstChild("TextChannels")
+			local general = channels and channels:FindFirstChild("RBXGeneral")
+			if general then
+				general:SendAsync(msg)
+				return
+			end
+		end
+		StarterGui:SetCore("ChatMakeSystemMessage", {
+			Text = msg,
+			Color = rgbColor,
+			Font = Enum.Font.GothamBold,
+			TextSize = 15
+		})
+	end)
 end
-
-sendChatNotification("SHADOW WARRIOR IS THERE 👑SHADOW HUB V2 By ITZ_SHADOW Activated")
 
 local function notifyToggle(featureName, state)
-    local stateText = state and "ACTIVATED" or "DEACTIVATED"
-    sendChatNotification("RESPECTED ITZ_SHADOW; " .. featureName .. " is " .. stateText)
+	local status = state and "ENABLED" or "DISABLED"
+	sendChatNotification("SHADOW HUB | " .. featureName .. " -> " .. status)
 end
 
+sendChatNotification("SHADOW HUB V2 BUFFED BY ITZ_SHADOW7862 LOADED")
+
 -- ============================================================
--- GLOBAL VARIABLES & UTILITIES
+-- GLOBAL TRACKERS & OWNER CHECKS
 -- ============================================================
 local lastDeathPosition = nil
-LocalPlayer.CharacterAdded:Connect(function(char)
-    local hum = char:WaitForChild("Humanoid", 5)
-    if hum then
-        hum.Died:Connect(function()
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            if hrp then
-                lastDeathPosition = hrp.CFrame
-            end
-        end)
-    end
-end)
+
+local function hookCharacterDeath(char)
+	local hum = char:WaitForChild("Humanoid", 5)
+	if hum then
+		hum.Died:Connect(function()
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				lastDeathPosition = hrp.CFrame
+			end
+		end)
+	end
+end
+
+if LocalPlayer.Character then
+	hookCharacterDeath(LocalPlayer.Character)
+end
+LocalPlayer.CharacterAdded:Connect(hookCharacterDeath)
+
+local function isOwnerAccountName(str)
+	if not str then return false end
+	local lowerStr = str:lower()
+	for _, accName in ipairs(OWNER_ACCOUNTS) do
+		if lowerStr == accName then
+			return true
+		end
+	end
+	return false
+end
 
 local function isOwnerOnline()
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player.Name == OWNER_NAME or player.DisplayName == OWNER_NAME then
-            return true
-        end
-    end
-    return false
+	for _, player in ipairs(Players:GetPlayers()) do
+		if isOwnerAccountName(player.Name) or isOwnerAccountName(player.DisplayName) then
+			return true
+		end
+	end
+	return false
 end
 
 -- ============================================================
--- MAIN UI CREATION (COMPACT SQUARE & RGB THEME)
+-- CUSTOM GLASS & NEON UI CREATION
 -- ============================================================
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "ShadowHubUI"
+ScreenGui.Name = "ShadowHubCustomUI"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = CoreGui
 
-local OpenCloseBtn = Instance.new("TextButton")
-OpenCloseBtn.Name = "OpenCloseToggle"
-OpenCloseBtn.Size = UDim2.new(0, 45, 0, 45)
-OpenCloseBtn.Position = UDim2.new(0.02, 0, 0.5, -22)
-OpenCloseBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-OpenCloseBtn.Text = "ITZ"
-OpenCloseBtn.TextSize = 14
-OpenCloseBtn.Font = Enum.Font.GothamBold
-OpenCloseBtn.Active = true
-OpenCloseBtn.Draggable = true
-OpenCloseBtn.Parent = ScreenGui
+-- Floating Toggle Badge
+local FloatingBadge = Instance.new("TextButton")
+FloatingBadge.Name = "FloatingBadge"
+FloatingBadge.Size = UDim2.new(0, 52, 0, 52)
+FloatingBadge.Position = UDim2.new(0.02, 0, 0.48, -26)
+FloatingBadge.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+FloatingBadge.Text = "SH"
+FloatingBadge.TextSize = 16
+FloatingBadge.Font = Enum.Font.GothamBlack
+FloatingBadge.Active = true
+FloatingBadge.Draggable = true
+FloatingBadge.Parent = ScreenGui
 
-RunService.Heartbeat:Connect(function()
-    OpenCloseBtn.TextColor3 = rgbColor
-end)
+Instance.new("UICorner", FloatingBadge).CornerRadius = UDim.new(1, 0)
+local BadgeStroke = Instance.new("UIStroke")
+BadgeStroke.Thickness = 2.2
+BadgeStroke.Parent = FloatingBadge
+bindRgb(BadgeStroke, "Color")
+bindRgb(FloatingBadge, "TextColor3")
 
-local OpenBtnCorner = Instance.new("UICorner")
-OpenBtnCorner.CornerRadius = UDim.new(1, 0)
-OpenBtnCorner.Parent = OpenCloseBtn
-
-local OpenBtnStroke = Instance.new("UIStroke")
-OpenBtnStroke.Thickness = 2.5
-OpenBtnStroke.Parent = OpenCloseBtn
-RunService.Heartbeat:Connect(function()
-    OpenBtnStroke.Color = rgbColor
-end)
-
--- Compact Square Main Frame (500 x 300)
+-- Main Window (540 x 320)
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 500, 0, 300)
-MainFrame.Position = UDim2.new(0.5, -250, 0.5, -150)
-MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.Size = UDim2.new(0, 540, 0, 320)
+MainFrame.Position = UDim2.new(0.5, -270, 0.5, -160)
+MainFrame.BackgroundColor3 = Color3.fromRGB(13, 13, 17)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
 
-OpenCloseBtn.MouseButton1Click:Connect(function()
-    MainFrame.Visible = not MainFrame.Visible
-end)
-
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 8)
-MainCorner.Parent = MainFrame
-
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
 local MainStroke = Instance.new("UIStroke")
-MainStroke.Thickness = 1.5
+MainStroke.Thickness = 1.6
+MainStroke.Transparency = 0.15
 MainStroke.Parent = MainFrame
-RunService.Heartbeat:Connect(function()
-    MainStroke.Color = rgbColor
+bindRgb(MainStroke, "Color")
+
+FloatingBadge.MouseButton1Click:Connect(function()
+	MainFrame.Visible = not MainFrame.Visible
 end)
 
--- Top Bar Header
-local TopBar = Instance.new("Frame")
-TopBar.Size = UDim2.new(1, 0, 0, 35)
-TopBar.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-TopBar.BorderSizePixel = 0
-TopBar.Parent = MainFrame
+-- Header Bar
+local Header = Instance.new("Frame")
+Header.Name = "Header"
+Header.Size = UDim2.new(1, 0, 0, 42)
+Header.BackgroundColor3 = Color3.fromRGB(19, 19, 25)
+Header.BorderSizePixel = 0
+Header.Parent = MainFrame
+Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 12)
 
-local TopBarCorner = Instance.new("UICorner")
-TopBarCorner.CornerRadius = UDim.new(0, 8)
-TopBarCorner.Parent = TopBar
+local HeaderAccent = Instance.new("Frame")
+HeaderAccent.Size = UDim2.new(1, -24, 0, 1)
+HeaderAccent.Position = UDim2.new(0, 12, 1, -1)
+HeaderAccent.BorderSizePixel = 0
+HeaderAccent.Parent = Header
+bindRgb(HeaderAccent, "BackgroundColor3")
 
-local TitleLabel = Instance.new("TextLabel")
-TitleLabel.Size = UDim2.new(0, 190, 1, 0)
-TitleLabel.Position = UDim2.new(0, 12, 0, 0)
-TitleLabel.BackgroundTransparency = 1
-TitleLabel.Text = "SHADOW HUB PREMIUM"
-TitleLabel.TextSize = 14
-TitleLabel.Font = Enum.Font.GothamBold
-TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-TitleLabel.Parent = TopBar
-RunService.Heartbeat:Connect(function()
-    TitleLabel.TextColor3 = rgbColor
-end)
+local BrandTitle = Instance.new("TextLabel")
+BrandTitle.Size = UDim2.new(0, 240, 1, 0)
+BrandTitle.Position = UDim2.new(0, 14, 0, 0)
+BrandTitle.BackgroundTransparency = 1
+BrandTitle.Text = "SHADOW HUB PREMIUM"
+BrandTitle.TextSize = 14
+BrandTitle.Font = Enum.Font.GothamBlack
+BrandTitle.TextXAlignment = Enum.TextXAlignment.Left
+BrandTitle.Parent = Header
+bindRgb(BrandTitle, "TextColor3")
 
-local OwnerStatusLabel = Instance.new("TextLabel")
-OwnerStatusLabel.Size = UDim2.new(0, 240, 1, 0)
-OwnerStatusLabel.Position = UDim2.new(1, -250, 0, 0)
-OwnerStatusLabel.BackgroundTransparency = 1
-OwnerStatusLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
-OwnerStatusLabel.TextSize = 11
-OwnerStatusLabel.Font = Enum.Font.GothamBold
-OwnerStatusLabel.TextXAlignment = Enum.TextXAlignment.Right
-OwnerStatusLabel.Parent = TopBar
+local OwnerBadge = Instance.new("TextLabel")
+OwnerBadge.Size = UDim2.new(0, 220, 1, 0)
+OwnerBadge.Position = UDim2.new(1, -234, 0, 0)
+OwnerBadge.BackgroundTransparency = 1
+OwnerBadge.TextSize = 11
+OwnerBadge.Font = Enum.Font.GothamBold
+OwnerBadge.TextXAlignment = Enum.TextXAlignment.Right
+OwnerBadge.Parent = Header
 
-if isOwnerOnline() then
-    OwnerStatusLabel.Text = "OWNER IS ONLINE 👑 " .. OWNER_NAME
-else
-    OwnerStatusLabel.Text = "OWNER: " .. OWNER_NAME .. " (Offline)"
+local function refreshOwnerStatus()
+	OwnerBadge.TextColor3 = Color3.fromRGB(255, 215, 65)
+	if isOwnerOnline() then
+		OwnerBadge.Text = "ITZ_SHADOW👑 ONLINE"
+	else
+		OwnerBadge.Text = "ITZ_SHADOW👑 OFFLINE"
+	end
 end
 
--- Sidebar Navigation
+refreshOwnerStatus()
+Players.PlayerAdded:Connect(refreshOwnerStatus)
+Players.PlayerRemoving:Connect(refreshOwnerStatus)
+
+-- Sidebar
 local Sidebar = Instance.new("Frame")
-Sidebar.Size = UDim2.new(0, 130, 1, -40)
-Sidebar.Position = UDim2.new(0, 5, 0, 37)
-Sidebar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Sidebar.Name = "Sidebar"
+Sidebar.Size = UDim2.new(0, 142, 1, -54)
+Sidebar.Position = UDim2.new(0, 10, 0, 48)
+Sidebar.BackgroundColor3 = Color3.fromRGB(17, 17, 22)
 Sidebar.BorderSizePixel = 0
 Sidebar.Parent = MainFrame
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 8)
 
-local SidebarCorner = Instance.new("UICorner")
-SidebarCorner.CornerRadius = UDim.new(0, 6)
-SidebarCorner.Parent = Sidebar
+local SidePadding = Instance.new("UIPadding")
+SidePadding.PaddingTop = UDim.new(0, 6)
+SidePadding.PaddingBottom = UDim.new(0, 6)
+SidePadding.PaddingLeft = UDim.new(0, 6)
+SidePadding.PaddingRight = UDim.new(0, 6)
+SidePadding.Parent = Sidebar
 
-local UIListLayout = Instance.new("UIListLayout")
-UIListLayout.Padding = UDim.new(0, 4)
-UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
-UIListLayout.Parent = Sidebar
+local SideLayout = Instance.new("UIListLayout")
+SideLayout.Padding = UDim.new(0, 5)
+SideLayout.SortOrder = Enum.SortOrder.LayoutOrder
+SideLayout.Parent = Sidebar
 
--- Content Display Area
-local ContentArea = Instance.new("Frame")
-ContentArea.Size = UDim2.new(1, -140, 1, -40)
-ContentArea.Position = UDim2.new(0, 138, 0, 37)
-ContentArea.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
-ContentArea.BorderSizePixel = 0
-ContentArea.Parent = MainFrame
+-- Content Container
+local ContentPanel = Instance.new("Frame")
+ContentPanel.Name = "ContentPanel"
+ContentPanel.Size = UDim2.new(1, -166, 1, -54)
+ContentPanel.Position = UDim2.new(0, 158, 0, 48)
+ContentPanel.BackgroundColor3 = Color3.fromRGB(17, 17, 22)
+ContentPanel.BorderSizePixel = 0
+ContentPanel.Parent = MainFrame
+Instance.new("UICorner", ContentPanel).CornerRadius = UDim.new(0, 8)
 
-local ContentCorner = Instance.new("UICorner")
-ContentCorner.CornerRadius = UDim.new(0, 6)
-ContentCorner.Parent = ContentArea
-
--- Tabs Container
+-- Tab Builder
 local Tabs = {}
-local function createTab(tabName, layoutOrder)
-    local TabButton = Instance.new("TextButton")
-    TabButton.Size = UDim2.new(1, 0, 0, 26)
-    TabButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    TabButton.Text = " " .. tabName
-    TabButton.TextColor3 = Color3.fromRGB(200, 200, 200)
-    TabButton.TextSize = 10
-    TabButton.Font = Enum.Font.GothamMedium
-    TabButton.TextXAlignment = Enum.TextXAlignment.Left
-    TabButton.LayoutOrder = layoutOrder
-    TabButton.Parent = Sidebar
-    
-    local BtnCorner = Instance.new("UICorner")
-    BtnCorner.CornerRadius = UDim.new(0, 4)
-    BtnCorner.Parent = TabButton
-    
-    local TabPage = Instance.new("ScrollingFrame")
-    TabPage.Size = UDim2.new(1, -6, 1, -6)
-    TabPage.Position = UDim2.new(0, 3, 0, 3)
-    TabPage.BackgroundTransparency = 1
-    TabPage.BorderSizePixel = 0
-    TabPage.Visible = false
-    TabPage.CanvasSize = UDim2.new(0, 0, 0, 0)
-    TabPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    TabPage.ScrollBarThickness = 3
-    TabPage.Parent = ContentArea
-    
-    local PageList = Instance.new("UIListLayout")
-    PageList.Padding = UDim.new(0, 6)
-    PageList.SortOrder = Enum.SortOrder.LayoutOrder
-    PageList.Parent = TabPage
-    
-    TabButton.MouseButton1Click:Connect(function()
-        for _, tabData in pairs(Tabs) do
-            tabData.Page.Visible = false
-            tabData.Button.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-            tabData.Button.TextColor3 = Color3.fromRGB(200, 200, 200)
-        end
-        TabPage.Visible = true
-        TabButton.BackgroundColor3 = rgbColor
-        TabButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-    end)
-    
-    Tabs[tabName] = {Button = TabButton, Page = TabPage, Name = tabName}
-    return TabPage
+local activeTabName = nil
+
+local function createTab(name, order)
+	local Btn = Instance.new("TextButton")
+	Btn.Size = UDim2.new(1, 0, 0, 30)
+	Btn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+	Btn.Text = "  " .. name
+	Btn.TextColor3 = Color3.fromRGB(185, 185, 200)
+	Btn.TextSize = 11
+	Btn.Font = Enum.Font.GothamBold
+	Btn.TextXAlignment = Enum.TextXAlignment.Left
+	Btn.LayoutOrder = order
+	Btn.AutoButtonColor = false
+	Btn.Parent = Sidebar
+	Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 6)
+
+	local Page = Instance.new("ScrollingFrame")
+	Page.Size = UDim2.new(1, -12, 1, -12)
+	Page.Position = UDim2.new(0, 6, 0, 6)
+	Page.BackgroundTransparency = 1
+	Page.BorderSizePixel = 0
+	Page.Visible = false
+	Page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	Page.ScrollBarThickness = 3
+	Page.Parent = ContentPanel
+
+	local PagePad = Instance.new("UIPadding")
+	PagePad.PaddingRight = UDim.new(0, 4)
+	PagePad.Parent = Page
+
+	local PageLayout = Instance.new("UIListLayout")
+	PageLayout.Padding = UDim.new(0, 6)
+	PageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	PageLayout.Parent = Page
+
+	Btn.MouseButton1Click:Connect(function()
+		activeTabName = name
+		for tName, data in pairs(Tabs) do
+			local selected = (tName == name)
+			data.Page.Visible = selected
+			if selected then
+				data.Button.BackgroundColor3 = rgbColor
+				data.Button.TextColor3 = Color3.fromRGB(12, 12, 16)
+			else
+				data.Button.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+				data.Button.TextColor3 = Color3.fromRGB(185, 185, 200)
+			end
+		end
+	end)
+
+	Tabs[name] = { Button = Btn, Page = Page }
+	return Page
 end
 
--- Create Tabs
-local TabPlayerInfo = createTab("👤 Player Info", 1)
-local TabCombat = createTab("⚔️ Combat", 2)
-local TabAutoEat = createTab("🍗 Auto Fast Eat", 3)
-local TabUtility = createTab("🏃 Utilities", 4)
-local TabExtraScripts = createTab("🧩 Extra Scripts", 5)
-local TabLinks = createTab("🔗 Links", 6)
+local TabPlayer = createTab("Player Info", 1)
+local TabCombat = createTab("Combat Buff", 2)
+local TabEat = createTab("Auto Eat", 3)
+local TabUtils = createTab("Utilities", 4)
+local TabScripts = createTab("Scripts", 5)
+local TabLinks = createTab("Links", 6)
 
-Tabs["👤 Player Info"].Page.Visible = true
-Tabs["👤 Player Info"].Button.BackgroundColor3 = rgbColor
-Tabs["👤 Player Info"].Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+activeTabName = "Player Info"
+Tabs["Player Info"].Page.Visible = true
+Tabs["Player Info"].Button.BackgroundColor3 = rgbColor
+Tabs["Player Info"].Button.TextColor3 = Color3.fromRGB(12, 12, 16)
 
 RunService.Heartbeat:Connect(function()
-    for _, tabData in pairs(Tabs) do
-        if tabData.Page.Visible then
-            tabData.Button.BackgroundColor3 = rgbColor
-        end
-    end
+	if activeTabName and Tabs[activeTabName] then
+		Tabs[activeTabName].Button.BackgroundColor3 = rgbColor
+	end
 end)
 
--- Helper: UI Toggle Creator
-local function createToggle(parentPage, text, callback)
-    local Frame = Instance.new("Frame")
-    Frame.Size = UDim2.new(1, -6, 0, 35)
-    Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    Frame.Parent = parentPage
-    
-    local Corner = Instance.new("UICorner")
-    Corner.CornerRadius = UDim.new(0, 6)
-    Corner.Parent = Frame
-    
-    local Label = Instance.new("TextLabel")
-    Label.Size = UDim2.new(0.65, 0, 1, 0)
-    Label.Position = UDim2.new(0, 8, 0, 0)
-    Label.BackgroundTransparency = 1
-    Label.Text = text
-    Label.TextColor3 = Color3.fromRGB(240, 240, 240)
-    Label.TextSize = 11
-    Label.Font = Enum.Font.GothamMedium
-    Label.TextXAlignment = Enum.TextXAlignment.Left
-    Label.Parent = Frame
-    
-    local ToggleBtn = Instance.new("TextButton")
-    ToggleBtn.Size = UDim2.new(0, 45, 0, 22)
-    ToggleBtn.Position = UDim2.new(1, -52, 0.5, -11)
-    ToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-    ToggleBtn.Text = "⚡"
-    ToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-    ToggleBtn.Font = Enum.Font.GothamBold
-    ToggleBtn.TextSize = 14
-    ToggleBtn.Parent = Frame
-    
-    local BtnStroke = Instance.new("UIStroke")
-    BtnStroke.Thickness = 1.2
-    BtnStroke.Parent = ToggleBtn
-    RunService.Heartbeat:Connect(function()
-        BtnStroke.Color = rgbColor
-    end)
-    
-    local BtnCorner = Instance.new("UICorner")
-    BtnCorner.CornerRadius = UDim.new(0, 11)
-    BtnCorner.Parent = ToggleBtn
-    
-    local state = false
-    ToggleBtn.MouseButton1Click:Connect(function()
-        state = not state
-        if state then
-            ToggleBtn.BackgroundColor3 = rgbColor
-            ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-            ToggleBtn.Text = "⚔️"
-        else
-            ToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-            ToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-            ToggleBtn.Text = "⚡"
-        end
-        callback(state)
-    end)
+-- Custom Sliding Pill Toggle Builder
+local function createPillToggle(parentPage, labelText, initialState, onChanged)
+	local Row = Instance.new("Frame")
+	Row.Size = UDim2.new(1, 0, 0, 38)
+	Row.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+	Row.BorderSizePixel = 0
+	Row.Parent = parentPage
+	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 7)
+
+	local RowStroke = Instance.new("UIStroke")
+	RowStroke.Thickness = 1
+	RowStroke.Color = Color3.fromRGB(42, 42, 54)
+	RowStroke.Parent = Row
+
+	local Label = Instance.new("TextLabel")
+	Label.Size = UDim2.new(1, -68, 1, 0)
+	Label.Position = UDim2.new(0, 10, 0, 0)
+	Label.BackgroundTransparency = 1
+	Label.Text = labelText
+	Label.TextColor3 = Color3.fromRGB(238, 238, 245)
+	Label.TextSize = 11
+	Label.Font = Enum.Font.GothamBold
+	Label.TextXAlignment = Enum.TextXAlignment.Left
+	Label.TextTruncate = Enum.TextTruncate.AtEnd
+	Label.Parent = Row
+
+	local Track = Instance.new("TextButton")
+	Track.Size = UDim2.new(0, 44, 0, 22)
+	Track.Position = UDim2.new(1, -54, 0.5, -11)
+	Track.BackgroundColor3 = initialState and rgbColor or Color3.fromRGB(48, 48, 60)
+	Track.Text = ""
+	Track.AutoButtonColor = false
+	Track.Parent = Row
+	Instance.new("UICorner", Track).CornerRadius = UDim.new(1, 0)
+
+	local Knob = Instance.new("Frame")
+	Knob.Size = UDim2.new(0, 16, 0, 16)
+	Knob.Position = initialState and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+	Knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	Knob.BorderSizePixel = 0
+	Knob.Parent = Track
+	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
+
+	local state = initialState or false
+
+	local function applyVisual(isOn)
+		local targetPos = isOn and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+		local targetBg = isOn and rgbColor or Color3.fromRGB(48, 48, 60)
+		TweenService:Create(Knob, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = targetPos
+		}):Play()
+		TweenService:Create(Track, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundColor3 = targetBg
+		}):Play()
+		RowStroke.Color = isOn and rgbColor or Color3.fromRGB(42, 42, 54)
+	end
+
+	Track.MouseButton1Click:Connect(function()
+		state = not state
+		applyVisual(state)
+		if onChanged then
+			onChanged(state)
+		end
+	end)
+
+	return {
+		Set = function(newState)
+			state = newState
+			applyVisual(state)
+		end,
+		Get = function()
+			return state
+		end
+	}
 end
 
 -- ============================================================
--- TAB 1: PLAYER INFO & OWNER BANNER
+-- TAB 1: PLAYER INFO
 -- ============================================================
 local ProfileCard = Instance.new("Frame")
-ProfileCard.Size = UDim2.new(1, -6, 0, 95)
-ProfileCard.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-ProfileCard.Parent = TabPlayerInfo
+ProfileCard.Size = UDim2.new(1, 0, 0, 96)
+ProfileCard.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+ProfileCard.Parent = TabPlayer
+Instance.new("UICorner", ProfileCard).CornerRadius = UDim.new(0, 8)
 
-local CardCorner = Instance.new("UICorner")
-CardCorner.CornerRadius = UDim.new(0, 6)
-CardCorner.Parent = ProfileCard
+local Avatar = Instance.new("ImageLabel")
+Avatar.Size = UDim2.new(0, 68, 0, 68)
+Avatar.Position = UDim2.new(0, 12, 0.5, -34)
+Avatar.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+Avatar.Parent = ProfileCard
+Instance.new("UICorner", Avatar).CornerRadius = UDim.new(1, 0)
 
-local AvatarImg = Instance.new("ImageLabel")
-AvatarImg.Size = UDim2.new(0, 65, 0, 65)
-AvatarImg.Position = UDim2.new(0, 12, 0.5, -32)
-AvatarImg.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-AvatarImg.Parent = ProfileCard
-
-local ImgCorner = Instance.new("UICorner")
-ImgCorner.CornerRadius = UDim.new(1, 0)
-ImgCorner.Parent = AvatarImg
+local AvatarStroke = Instance.new("UIStroke")
+AvatarStroke.Thickness = 2
+AvatarStroke.Parent = Avatar
+bindRgb(AvatarStroke, "Color")
 
 pcall(function()
-    local content = Players:GetUserThumbnailAsync(
-        LocalPlayer.UserId,
-        Enum.ThumbnailType.HeadShot,
-        Enum.ThumbnailSize.Size100x100
-    )
-    AvatarImg.Image = content
+	Avatar.Image = Players:GetUserThumbnailAsync(
+		LocalPlayer.UserId,
+		Enum.ThumbnailType.HeadShot,
+		Enum.ThumbnailSize.Size100x100
+	)
 end)
 
-local UserDetails = Instance.new("TextLabel")
-UserDetails.Size = UDim2.new(1, -90, 1, 0)
-UserDetails.Position = UDim2.new(0, 85, 0, 0)
-UserDetails.BackgroundTransparency = 1
-UserDetails.TextColor3 = Color3.fromRGB(255, 255, 255)
-UserDetails.TextSize = 11
-UserDetails.Font = Enum.Font.GothamMedium
-UserDetails.TextXAlignment = Enum.TextXAlignment.Left
-UserDetails.Text = "Name: " .. LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")\nRoblox ID: " .. LocalPlayer.UserId .. "\nAccount Age: " .. LocalPlayer.AccountAge .. " Days"
-UserDetails.Parent = ProfileCard
+local InfoText = Instance.new("TextLabel")
+InfoText.Size = UDim2.new(1, -96, 1, -12)
+InfoText.Position = UDim2.new(0, 88, 0, 6)
+InfoText.BackgroundTransparency = 1
+InfoText.TextColor3 = Color3.fromRGB(235, 235, 245)
+InfoText.TextSize = 11
+InfoText.Font = Enum.Font.GothamMedium
+InfoText.TextXAlignment = Enum.TextXAlignment.Left
+InfoText.TextYAlignment = Enum.TextYAlignment.Center
+InfoText.Text = string.format(
+	"Display: %s (@%s)\nUser ID: %d\nAccount Age: %d Days",
+	LocalPlayer.DisplayName,
+	LocalPlayer.Name,
+	LocalPlayer.UserId,
+	LocalPlayer.AccountAge
+)
+InfoText.Parent = ProfileCard
 
-local Banner = Instance.new("Frame")
-Banner.Size = UDim2.new(1, -6, 0, 40)
-Banner.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-Banner.Parent = TabPlayerInfo
+local OwnerCard = Instance.new("Frame")
+OwnerCard.Size = UDim2.new(1, 0, 0, 44)
+OwnerCard.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
+OwnerCard.Parent = TabPlayer
+Instance.new("UICorner", OwnerCard).CornerRadius = UDim.new(0, 8)
 
-local BannerCorner = Instance.new("UICorner")
-BannerCorner.CornerRadius = UDim.new(0, 6)
-BannerCorner.Parent = Banner
+local OwnerStroke = Instance.new("UIStroke")
+OwnerStroke.Thickness = 1.4
+OwnerStroke.Parent = OwnerCard
+bindRgb(OwnerStroke, "Color")
 
-local BannerStroke = Instance.new("UIStroke")
-BannerStroke.Thickness = 1.5
-BannerStroke.Parent = Banner
-RunService.Heartbeat:Connect(function()
-    BannerStroke.Color = rgbColor
-end)
-
-local BannerText = Instance.new("TextLabel")
-BannerText.Size = UDim2.new(1, 0, 1, 0)
-BannerText.BackgroundTransparency = 1
-BannerText.Text = "👑 CREATED BY OWNER: " .. OWNER_NAME
-BannerText.TextColor3 = Color3.fromRGB(255, 255, 255)
-BannerText.TextSize = 12
-BannerText.Font = Enum.Font.GothamBold
-BannerText.Parent = Banner
+local OwnerText = Instance.new("TextLabel")
+OwnerText.Size = UDim2.new(1, -16, 1, 0)
+OwnerText.Position = UDim2.new(0, 8, 0, 0)
+OwnerText.BackgroundTransparency = 1
+OwnerText.Text = "OWNERS: ITZ_SHADOW7862 & secret_shadowd"
+OwnerText.TextColor3 = Color3.fromRGB(255, 255, 255)
+OwnerText.TextSize = 11
+OwnerText.Font = Enum.Font.GothamBold
+OwnerText.Parent = OwnerCard
 
 -- ============================================================
--- TAB 2: COMBAT (ULTIMATE WHITELIST & FULL POWER)
+-- TAB 2: COMBAT (BUFFED ENTITY CACHE & AURAS)
 -- ============================================================
-
 local WhitelistNames = {
-    ["itz_shadow7862"] = true,
-    ["prince1286099"] = true,
+	["itz_shadow7862"] = true,
+	["secret_shadowd"] = true,
+	["prince1286099"] = true,
 }
 
 local function isWhitelisted(targetChar)
-    if not targetChar then return false end
-    
-    -- 1. Check if it belongs to a Player
-    local player = Players:GetPlayerFromCharacter(targetChar)
-    if player then
-        local nameLower = player.Name:lower()
-        local dispLower = player.DisplayName:lower()
-        if WhitelistNames[nameLower] or WhitelistNames[dispLower] then
-            return true
-        end
-    end
-    
-    -- 2. Check directly by Model/Character name
-    local charNameLower = targetChar.Name:lower()
-    if WhitelistNames[charNameLower] then
-        return true
-    end
-    
-    return false
+	if not targetChar then return false end
+	local plr = Players:GetPlayerFromCharacter(targetChar)
+	if plr then
+		if WhitelistNames[plr.Name:lower()] or WhitelistNames[plr.DisplayName:lower()] then
+			return true
+		end
+	end
+	return WhitelistNames[targetChar.Name:lower()] == true
 end
 
-local function findRemoteKA1()
-    local possiblePaths = {
-        ReplicatedStorage:FindFirstChild("Systems") and ReplicatedStorage.Systems:FindFirstChild("ActionsSystem") and ReplicatedStorage.Systems.ActionsSystem.Network:FindFirstChild("Attack"),
-        ReplicatedStorage:FindFirstChild("Systems") and ReplicatedStorage.Systems:FindFirstChild("Combat") and ReplicatedStorage.Systems.Combat:FindFirstChild("Attack"),
-        ReplicatedStorage:FindFirstChild("Combat") and ReplicatedStorage.Combat:FindFirstChild("Attack"),
-        ReplicatedStorage:FindFirstChild("Game") and ReplicatedStorage.Game:FindFirstChild("Attack"),
-        ReplicatedStorage:FindFirstChild("Attack"),
-        ReplicatedStorage:FindFirstChild("Remote") and ReplicatedStorage.Remote:FindFirstChild("Attack"),
-    }
-    for _, remote in ipairs(possiblePaths) do
-        if remote and (remote:IsA("RemoteEvent") or remote:IsA("RemoteFunction")) then
-            return remote
-        end
-    end
-    local function deepScan(folder)
-        for _, child in ipairs(folder:GetChildren()) do
-            if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") then
-                local name = child.Name:lower()
-                if name:find("attack") or name:find("combat") or name:find("damage") or name:find("hit") or name:find("swing") then
-                    return child
-                end
-            end
-            if child:IsA("Folder") or child:IsA("Model") then
-                local found = deepScan(child)
-                if found then return found end
-            end
-        end
-        return nil
-    end
-    return deepScan(ReplicatedStorage) or deepScan(Workspace)
+local function findCombatRemote()
+	local directPaths = {
+		ReplicatedStorage:FindFirstChild("Systems")
+			and ReplicatedStorage.Systems:FindFirstChild("ActionsSystem")
+			and ReplicatedStorage.Systems.ActionsSystem:FindFirstChild("Network")
+			and ReplicatedStorage.Systems.ActionsSystem.Network:FindFirstChild("Attack"),
+		ReplicatedStorage:FindFirstChild("Systems")
+			and ReplicatedStorage.Systems:FindFirstChild("Combat")
+			and ReplicatedStorage.Systems.Combat:FindFirstChild("Attack"),
+		ReplicatedStorage:FindFirstChild("Combat") and ReplicatedStorage.Combat:FindFirstChild("Attack"),
+		ReplicatedStorage:FindFirstChild("Game") and ReplicatedStorage.Game:FindFirstChild("Attack"),
+		ReplicatedStorage:FindFirstChild("Attack"),
+		ReplicatedStorage:FindFirstChild("Remote") and ReplicatedStorage.Remote:FindFirstChild("Attack"),
+	}
+	for _, remote in ipairs(directPaths) do
+		if remote and (remote:IsA("RemoteEvent") or remote:IsA("RemoteFunction")) then
+			return remote
+		end
+	end
+
+	local function scan(root)
+		for _, child in ipairs(root:GetChildren()) do
+			if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") then
+				local n = child.Name:lower()
+				if n:find("attack") or n:find("combat") or n:find("damage") or n:find("hit") or n:find("swing") then
+					return child
+				end
+			elseif child:IsA("Folder") or child:IsA("Model") then
+				local found = scan(child)
+				if found then return found end
+			end
+		end
+		return nil
+	end
+
+	return scan(ReplicatedStorage) or scan(Workspace)
 end
 
-local RemoteKA1 = findRemoteKA1()
-local isRemoteEventKA1 = RemoteKA1 and RemoteKA1:IsA("RemoteEvent")
+local CombatRemote = findCombatRemote()
+local isCombatEvent = CombatRemote and CombatRemote:IsA("RemoteEvent")
 
-local EntityManagerKA1 = {
-    cache = {},
-    lastScan = 0,
-    refresh = function(self)
-        local newCache = {}
-        -- Players Scan (Skip Whitelisted)
-        for _, player in ipairs(Players:GetPlayers()) do
-            if player ~= LocalPlayer then
-                local char = player.Character
-                if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Humanoid") and char.Humanoid.Health > 0 then
-                    if not isWhitelisted(char) then
-                        table.insert(newCache, { character = char, hrp = char.HumanoidRootPart, humanoid = char.Humanoid })
-                    end
-                end
-            end
-        end
-        -- Workspace NPCs / Models Scan (Skip Whitelisted)
-        for _, child in ipairs(Workspace:GetChildren()) do
-            if child:IsA("Model") and child ~= LocalPlayer.Character then
-                local hrp = child:FindFirstChild("HumanoidRootPart") or child:FindFirstChild("Torso") or child:FindFirstChild("UpperTorso")
-                local hum = child:FindFirstChildOfClass("Humanoid")
-                if hrp and hum and hum.Health > 0 then
-                    local plr = Players:GetPlayerFromCharacter(child)
-                    if not plr or plr ~= LocalPlayer then
-                        if not isWhitelisted(child) then
-                            table.insert(newCache, { character = child, hrp = hrp, humanoid = hum })
-                        end
-                    end
-                end
-            end
-        end
-        self.cache = newCache
-        self.lastScan = tick()
-    end,
-    getNearest = function(self, origin, maxDist)
-        local best = nil
-        local bestDist = maxDist * maxDist
-        for _, target in ipairs(self.cache) do
-            if target.character and not isWhitelisted(target.character) then
-                if target.hrp and target.hrp.Position then
-                    local dx = target.hrp.Position.X - origin.X
-                    local dy = target.hrp.Position.Y - origin.Y
-                    local dz = target.hrp.Position.Z - origin.Z
-                    local distSq = dx*dx + dy*dy + dz*dz
-                    if distSq < bestDist then
-                        bestDist = distSq
-                        best = target
-                    end
-                end
-            end
-        end
-        return best
-    end
+local EntityCache = {
+	list = {},
+	lastScan = 0,
+	scanInterval = 0.05,
 }
 
-local function fireAttack(targetChar)
-    -- Absolute final barrier: If target is whitelisted, immediately abort!
-    if not targetChar or isWhitelisted(targetChar) then return end
+function EntityCache:refresh(force)
+	local now = os.clock()
+	if not force and (now - self.lastScan) < self.scanInterval then
+		return
+	end
+	self.lastScan = now
 
-    if not RemoteKA1 then
-        RemoteKA1 = findRemoteKA1()
-        isRemoteEventKA1 = RemoteKA1 and RemoteKA1:IsA("RemoteEvent")
-        if not RemoteKA1 then return end
-    end
-    
-    pcall(function()
-        if isRemoteEventKA1 then
-            RemoteKA1:FireServer(targetChar)
-            RemoteKA1:FireServer(targetChar, 1)
-            RemoteKA1:FireServer(targetChar, targetChar:FindFirstChild("HumanoidRootPart"))
-        else
-            RemoteKA1:InvokeServer(targetChar)
-            RemoteKA1:InvokeServer(targetChar, 1)
-        end
-    end)
+	local fresh = {}
+	local localChar = LocalPlayer.Character
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local char = plr.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if char and hrp and hum and hum.Health > 0 and not isWhitelisted(char) then
+				table.insert(fresh, { character = char, hrp = hrp, humanoid = hum })
+			end
+		end
+	end
+
+	for _, child in ipairs(Workspace:GetChildren()) do
+		if child:IsA("Model") and child ~= localChar and Players:GetPlayerFromCharacter(child) == nil then
+			local hrp = child:FindFirstChild("HumanoidRootPart")
+				or child:FindFirstChild("UpperTorso")
+				or child:FindFirstChild("Torso")
+			local hum = child:FindFirstChildOfClass("Humanoid")
+			if hrp and hum and hum.Health > 0 and not isWhitelisted(child) then
+				table.insert(fresh, { character = child, hrp = hrp, humanoid = hum })
+			end
+		end
+	end
+
+	self.list = fresh
 end
 
-local function createCombatToggle(name, callback)
-    local Frame = Instance.new("Frame")
-    Frame.Size = UDim2.new(1, -6, 0, 40)
-    Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    Frame.Parent = TabCombat
-    Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 6)
-    
-    local Label = Instance.new("TextLabel")
-    Label.Size = UDim2.new(0.65, 0, 1, 0)
-    Label.Position = UDim2.new(0, 8, 0, 0)
-    Label.BackgroundTransparency = 1
-    Label.Text = name
-    Label.TextColor3 = Color3.fromRGB(240, 240, 240)
-    Label.TextSize = 11
-    Label.Font = Enum.Font.GothamMedium
-    Label.TextXAlignment = Enum.TextXAlignment.Left
-    Label.Parent = Frame
-    
-    local ToggleBtn = Instance.new("TextButton")
-    ToggleBtn.Size = UDim2.new(0, 45, 0, 22)
-    ToggleBtn.Position = UDim2.new(1, -52, 0.5, -11)
-    ToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-    ToggleBtn.Text = "⚡"
-    ToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-    ToggleBtn.Font = Enum.Font.GothamBold
-    ToggleBtn.TextSize = 14
-    ToggleBtn.Parent = Frame
-    Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 11)
-    
-    local btnState = false
-    ToggleBtn.MouseButton1Click:Connect(function()
-        btnState = not btnState
-        if btnState then
-            ToggleBtn.BackgroundColor3 = rgbColor
-            ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-            ToggleBtn.Text = "⚔️"
-        else
-            ToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-            ToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-            ToggleBtn.Text = "⚡"
-        end
-        callback(btnState)
-    end)
+function EntityCache:getNearestList(origin, maxDist, count)
+	local maxSq = maxDist * maxDist
+	local candidates = {}
+
+	for _, item in ipairs(self.list) do
+		if item.character and item.character.Parent and item.hrp and item.humanoid and item.humanoid.Health > 0 then
+			if not isWhitelisted(item.character) then
+				local p = item.hrp.Position
+				local dx = p.X - origin.X
+				local dy = p.Y - origin.Y
+				local dz = p.Z - origin.Z
+				local dSq = dx * dx + dy * dy + dz * dz
+				if dSq <= maxSq then
+					table.insert(candidates, { entry = item, distSq = dSq })
+				end
+			end
+		end
+	end
+
+	table.sort(candidates, function(a, b)
+		return a.distSq < b.distSq
+	end)
+
+	local result = {}
+	for i = 1, math.min(count, #candidates) do
+		table.insert(result, candidates[i].entry)
+	end
+	return result
 end
 
--- 1. Hyper Kill Aura
-local isEnabledKA1 = false
-local renderConnectionKA1 = nil
-local function attackLoopKA1()
-    if not isEnabledKA1 then return end
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    EntityManagerKA1:refresh()
-    local target = EntityManagerKA1:getNearest(char.HumanoidRootPart.Position, 35)
-    if not target then return end
-    for i = 1, 3 do
-        task.spawn(function()
-            fireAttack(target.character)
-        end)
-    end
-end
-createCombatToggle("⚔️ Hyper Kill Aura (Range 35)", function(state)
-    isEnabledKA1 = state
-    if state then
-        if not renderConnectionKA1 then
-            renderConnectionKA1 = RunService.Heartbeat:Connect(attackLoopKA1)
-        end
-        sendChatNotification("SHADOW HUB: Hyper Kill Aura Activated!")
-    else
-        if renderConnectionKA1 then renderConnectionKA1:Disconnect(); renderConnectionKA1 = nil end
-        sendChatNotification("SHADOW HUB: Hyper Kill Aura Deactivated!")
-    end
-end)
+local function dispatchAttack(targetChar)
+	if not targetChar or isWhitelisted(targetChar) then return end
+	if not CombatRemote then
+		CombatRemote = findCombatRemote()
+		isCombatEvent = CombatRemote and CombatRemote:IsA("RemoteEvent")
+		if not CombatRemote then return end
+	end
 
--- 2. XhunterX Aura
-local isEnabledX = false
-local renderConnectionX = nil
-local function attackLoopX()
-    if not isEnabledX then return end
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    EntityManagerKA1:refresh()
-    local target = EntityManagerKA1:getNearest(char.HumanoidRootPart.Position, 60)
-    if not target then return end
-    for i = 1, 5 do
-        task.spawn(function()
-            fireAttack(target.character)
-        end)
-    end
-end
-createCombatToggle("🔥 XhunterX Aura (Range 60)", function(state)
-    isEnabledX = state
-    if state then
-        if not renderConnectionX then
-            renderConnectionX = RunService.Heartbeat:Connect(attackLoopX)
-        end
-        sendChatNotification("SHADOW HUB: XhunterX Aura Activated!")
-    else
-        if renderConnectionX then renderConnectionX:Disconnect(); renderConnectionX = nil end
-        sendChatNotification("SHADOW HUB: XhunterX Aura Deactivated!")
-    end
-end)
-
--- 3. Ultra Kill Aura
-local isEnabledUltra = false
-local renderConnectionUltra = nil
-local function attackLoopUltra()
-    if not isEnabledUltra then return end
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    EntityManagerKA1:refresh()
-    local target = EntityManagerKA1:getNearest(char.HumanoidRootPart.Position, 75)
-    if target then
-        for i = 1, 8 do
-            task.spawn(function()
-                fireAttack(target.character)
-            end)
-        end
-    end
-end
-createCombatToggle("⚡ Ultra Kill Aura (Range 75)", function(state)
-    isEnabledUltra = state
-    if state then
-        if not renderConnectionUltra then
-            renderConnectionUltra = RunService.Heartbeat:Connect(attackLoopUltra)
-        end
-        sendChatNotification("SHADOW HUB: Ultra Kill Aura Activated!")
-    else
-        if renderConnectionUltra then renderConnectionUltra:Disconnect(); renderConnectionUltra = nil end
-        sendChatNotification("SHADOW HUB: Ultra Kill Aura Deactivated!")
-    end
-end)
-
--- 4. GOD Multi-Aura
-local isEnabledTriple = false
-local renderConnectionTriple = nil
-local function getMultipleNearest(origin, maxDist, count)
-    local targets = {}
-    for i = 1, count do
-        local best, bestDist = nil, maxDist * maxDist
-        for _, target in ipairs(EntityManagerKA1.cache) do
-            local skip = false
-            for _, ex in ipairs(targets) do
-                if ex == target then skip = true; break end
-            end
-            if not skip and target.character and not isWhitelisted(target.character) and target.hrp and target.humanoid and target.humanoid.Health > 0 then
-                local pos = target.hrp.Position
-                local distSq = (pos.X - origin.X)^2 + (pos.Y - origin.Y)^2 + (pos.Z - origin.Z)^2
-                if distSq < bestDist then
-                    bestDist = distSq; best = target
-                end
-            end
-        end
-        if best then table.insert(targets, best) else break end
-    end
-    return targets
+	local hrp = targetChar:FindFirstChild("HumanoidRootPart")
+	pcall(function()
+		if isCombatEvent then
+			CombatRemote:FireServer(targetChar)
+			CombatRemote:FireServer(targetChar, 1)
+			if hrp then
+				CombatRemote:FireServer(targetChar, hrp)
+			end
+		else
+			CombatRemote:InvokeServer(targetChar)
+			CombatRemote:InvokeServer(targetChar, 1)
+		end
+	end)
 end
 
-local function attackLoopTriple()
-    if not isEnabledTriple then return end
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    EntityManagerKA1:refresh()
-    local targets = getMultipleNearest(char.HumanoidRootPart.Position, 85, 5)
-    if #targets > 0 then
-        for _, t in ipairs(targets) do
-            task.spawn(function()
-                fireAttack(t.character)
-            end)
-        end
-    end
+local function registerAura(title, range, bursts, multiCount, labelTag)
+	local active = false
+	local conn = nil
+
+	createPillToggle(TabCombat, title, false, function(state)
+		active = state
+		if active then
+			if not conn then
+				conn = RunService.Heartbeat:Connect(function()
+					if not active then return end
+					local char = LocalPlayer.Character
+					local root = char and char:FindFirstChild("HumanoidRootPart")
+					if not root then return end
+
+					EntityCache:refresh(false)
+					local targets = EntityCache:getNearestList(root.Position, range, multiCount)
+					for _, t in ipairs(targets) do
+						for _ = 1, bursts do
+							task.spawn(dispatchAttack, t.character)
+						end
+					end
+				end)
+			end
+			sendChatNotification("SHADOW HUB | " .. labelTag .. " ON")
+		else
+			if conn then
+				conn:Disconnect()
+				conn = nil
+			end
+			sendChatNotification("SHADOW HUB | " .. labelTag .. " OFF")
+		end
+	end)
 end
 
-createCombatToggle("👑 GOD Multi-Aura (Range 85)", function(state)
-    isEnabledTriple = state
-    if state then
-        if not renderConnectionTriple then
-            renderConnectionTriple = RunService.Heartbeat:Connect(attackLoopTriple)
-        end
-        sendChatNotification("SHADOW HUB: GOD Multi-Aura Activated!")
-    else
-        if renderConnectionTriple then renderConnectionTriple:Disconnect(); renderConnectionTriple = nil end
-        sendChatNotification("SHADOW HUB: GOD Multi-Aura Deactivated!")
-    end
-end)
+registerAura("Hyper Kill Aura (Range 35)", 35, 3, 1, "Hyper Kill Aura")
+registerAura("XhunterX Aura (Range 60)", 60, 5, 1, "XhunterX Aura")
+registerAura("Ultra Kill Aura (Range 75)", 75, 8, 1, "Ultra Kill Aura")
+registerAura("GOD Multi-Aura (Range 85)", 85, 2, 5, "GOD Multi-Aura")
 
 -- ============================================================
--- TAB 3: AUTO FAST EAT & AUTO HEAL (OPTIMIZED & LAG-FREE)
+-- TAB 3: AUTO FAST EAT & AUTO HEAL
 -- ============================================================
-local Consume = ReplicatedStorage:FindFirstChild("Systems")
-    and ReplicatedStorage.Systems:FindFirstChild("ActionsSystem")
-    and ReplicatedStorage.Systems.ActionsSystem:FindFirstChild("Network")
-    and ReplicatedStorage.Systems.ActionsSystem.Network:FindFirstChild("Consume")
+local ConsumeRemote = ReplicatedStorage:FindFirstChild("Systems")
+	and ReplicatedStorage.Systems:FindFirstChild("ActionsSystem")
+	and ReplicatedStorage.Systems.ActionsSystem:FindFirstChild("Network")
+	and ReplicatedStorage.Systems.ActionsSystem.Network:FindFirstChild("Consume")
 
 local EatConfig = {
-    EatsPerFrame = 2,
-    MaxSlot = 36,
+	EatsPerTick = 3,
+	MaxSlot = 36,
+	TickInterval = 0.08,
 }
 
-local isAutoEatToggled = false
-local autoEatConnection = nil
-local totalEaten = 0
-local speedTimer = 0
-local speedCounter = 0
-local slotIndex = 1
+local eatEnabled = false
+local eatThread = nil
+local slotCursor = 1
+local eatenThisWindow = 0
+local tickCount = 0
 
-local function ResetEat()
-    slotIndex = 1
+local EatBox = Instance.new("Frame")
+EatBox.Size = UDim2.new(1, 0, 0, 114)
+EatBox.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+EatBox.Parent = TabEat
+Instance.new("UICorner", EatBox).CornerRadius = UDim.new(0, 8)
+
+local EatTitle = Instance.new("TextLabel")
+EatTitle.Size = UDim2.new(1, -16, 0, 22)
+EatTitle.Position = UDim2.new(0, 8, 0, 6)
+EatTitle.BackgroundTransparency = 1
+EatTitle.Text = "FAST AUTO EAT ENGINE (BUFFED)"
+EatTitle.TextColor3 = Color3.fromRGB(80, 235, 255)
+EatTitle.TextSize = 11
+EatTitle.Font = Enum.Font.GothamBlack
+EatTitle.TextXAlignment = Enum.TextXAlignment.Left
+EatTitle.Parent = EatBox
+
+local EatStatus = Instance.new("TextLabel")
+EatStatus.Size = UDim2.new(1, -16, 0, 18)
+EatStatus.Position = UDim2.new(0, 8, 0, 30)
+EatStatus.BackgroundTransparency = 1
+EatStatus.Text = "State: IDLE | Slot: 1/36"
+EatStatus.TextColor3 = Color3.fromRGB(190, 190, 205)
+EatStatus.TextSize = 10
+EatStatus.Font = Enum.Font.GothamMedium
+EatStatus.TextXAlignment = Enum.TextXAlignment.Left
+EatStatus.Parent = EatBox
+
+local EatRate = Instance.new("TextLabel")
+EatRate.Size = UDim2.new(1, -16, 0, 18)
+EatRate.Position = UDim2.new(0, 8, 0, 48)
+EatRate.BackgroundTransparency = 1
+EatRate.Text = "Throughput: 0/s"
+EatRate.TextColor3 = Color3.fromRGB(120, 255, 190)
+EatRate.TextSize = 10
+EatRate.Font = Enum.Font.GothamBold
+EatRate.TextXAlignment = Enum.TextXAlignment.Left
+EatRate.Parent = EatBox
+
+local EatBtn = Instance.new("TextButton")
+EatBtn.Size = UDim2.new(1, -16, 0, 28)
+EatBtn.Position = UDim2.new(0, 8, 0, 76)
+EatBtn.BackgroundColor3 = Color3.fromRGB(165, 42, 52)
+EatBtn.Text = "AUTO EAT: OFF"
+EatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+EatBtn.TextSize = 11
+EatBtn.Font = Enum.Font.GothamBold
+EatBtn.Parent = EatBox
+Instance.new("UICorner", EatBtn).CornerRadius = UDim.new(0, 6)
+
+local function stepAutoEat()
+	if not ConsumeRemote then return end
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then
+		slotCursor = 1
+		return
+	end
+
+	for _ = 1, EatConfig.EatsPerTick do
+		local s = slotCursor
+		task.spawn(function()
+			pcall(function()
+				ConsumeRemote:InvokeServer(s)
+			end)
+		end)
+		eatenThisWindow = eatenThisWindow + 1
+		slotCursor = (slotCursor % EatConfig.MaxSlot) + 1
+	end
+
+	EatStatus.Text = "State: ACTIVE | Slot: " .. slotCursor .. "/36"
+	tickCount = tickCount + 1
+	if tickCount >= 12 then
+		local approxPerSec = math.floor((eatenThisWindow / (tickCount * EatConfig.TickInterval)) + 0.5)
+		EatRate.Text = "Throughput: ~" .. approxPerSec .. "/s"
+		eatenThisWindow = 0
+		tickCount = 0
+	end
 end
 
-local EatMainFrame = Instance.new("Frame")
-EatMainFrame.Size = UDim2.new(1, -6, 0, 110)
-EatMainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-EatMainFrame.Parent = TabAutoEat
-Instance.new("UICorner", EatMainFrame).CornerRadius = UDim.new(0, 6)
-
-local EatTitleLabel = Instance.new("TextLabel")
-EatTitleLabel.Size = UDim2.new(1, -16, 0, 25)
-EatTitleLabel.Position = UDim2.new(0, 8, 0, 6)
-EatTitleLabel.BackgroundTransparency = 1
-EatTitleLabel.Text = "🍗 AUTO FAST EAT (OPTIMIZED)"
-EatTitleLabel.TextColor3 = Color3.fromRGB(0, 220, 220)
-EatTitleLabel.TextSize = 12
-EatTitleLabel.Font = Enum.Font.GothamBold
-EatTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-EatTitleLabel.Parent = EatMainFrame
-
-local EatStatusLabel = Instance.new("TextLabel")
-EatStatusLabel.Size = UDim2.new(1, -16, 0, 20)
-EatStatusLabel.Position = UDim2.new(0, 8, 0, 32)
-EatStatusLabel.BackgroundTransparency = 1
-EatStatusLabel.Text = "Status: READY (Slot 1/36)"
-EatStatusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-EatStatusLabel.TextSize = 10
-EatStatusLabel.Font = Enum.Font.GothamMedium
-EatStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-EatStatusLabel.Parent = EatMainFrame
-
-local EatSpeedLabel = Instance.new("TextLabel")
-EatSpeedLabel.Size = UDim2.new(1, -16, 0, 20)
-EatSpeedLabel.Position = UDim2.new(0, 8, 0, 52)
-EatSpeedLabel.BackgroundTransparency = 1
-EatSpeedLabel.Text = "Speed: ⚡ 0/s"
-EatSpeedLabel.TextColor3 = Color3.fromRGB(0, 255, 255)
-EatSpeedLabel.TextSize = 10
-EatSpeedLabel.Font = Enum.Font.GothamMedium
-EatSpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
-EatSpeedLabel.Parent = EatMainFrame
-
-local EatToggleBtn = Instance.new("TextButton")
-EatToggleBtn.Size = UDim2.new(1, -16, 0, 26)
-EatToggleBtn.Position = UDim2.new(0, 8, 0, 76)
-EatToggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
-EatToggleBtn.Text = "AUTO EAT: OFF"
-EatToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-EatToggleBtn.Font = Enum.Font.GothamBold
-EatToggleBtn.TextSize = 11
-EatToggleBtn.Parent = EatMainFrame
-Instance.new("UICorner", EatToggleBtn).CornerRadius = UDim.new(0, 4)
-
-local function OptimizedEat()
-    if not Consume then return end
-    local char = LocalPlayer.Character
-    if not char then return end
-    local hum = char:FindFirstChild("Humanoid")
-    if not hum or hum.Health <= 0 then
-        ResetEat()
-        return
-    end
-
-    for i = 1, EatConfig.EatsPerFrame do
-        local slot = slotIndex
-        task.spawn(function()
-            pcall(function()
-                Consume:InvokeServer(slot)
-            end)
-        end)
-        totalEaten = totalEaten + 1
-        speedCounter = speedCounter + 1
-        slotIndex = slotIndex + 1
-        if slotIndex > EatConfig.MaxSlot then
-            slotIndex = 1
-        end
-    end
-
-    EatStatusLabel.Text = "Status: ACTIVE (Slot " .. slotIndex .. "/36)"
-
-    speedTimer = speedTimer + 1
-    if speedTimer >= 30 then
-        EatSpeedLabel.Text = "Speed: ⚡ " .. (speedCounter * 2) .. "/s"
-        speedCounter = 0
-        speedTimer = 0
-    end
-end
-
-EatToggleBtn.MouseButton1Click:Connect(function()
-    isAutoEatToggled = not isAutoEatToggled
-    if isAutoEatToggled then
-        EatToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
-        EatToggleBtn.Text = "AUTO EAT: ON"
-        ResetEat()
-        speedCounter = 0
-        speedTimer = 0
-        if autoEatConnection then autoEatConnection:Disconnect() end
-        autoEatConnection = task.spawn(function()
-            while isAutoEatToggled do
-                OptimizedEat()
-                task.wait(0.1)
-            end
-        end)
-        sendChatNotification("SHADOW HUB: Auto Fast Eat Activated (Lag-Free)!")
-    else
-        EatToggleBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
-        EatToggleBtn.Text = "AUTO EAT: OFF"
-        isAutoEatToggled = false
-        ResetEat()
-        EatStatusLabel.Text = "Status: READY (Slot 1/36)"
-        EatSpeedLabel.Text = "Speed: ⚡ 0/s"
-        sendChatNotification("SHADOW HUB: Auto Fast Eat Deactivated!")
-    end
+EatBtn.MouseButton1Click:Connect(function()
+	eatEnabled = not eatEnabled
+	if eatEnabled then
+		slotCursor = 1
+		eatenThisWindow = 0
+		tickCount = 0
+		EatBtn.BackgroundColor3 = Color3.fromRGB(35, 165, 95)
+		EatBtn.Text = "AUTO EAT: ON"
+		if eatThread then
+			task.cancel(eatThread)
+			eatThread = nil
+		end
+		eatThread = task.spawn(function()
+			while eatEnabled do
+				stepAutoEat()
+				task.wait(EatConfig.TickInterval)
+			end
+		end)
+		sendChatNotification("SHADOW HUB | Fast Auto Eat ON")
+	else
+		EatBtn.BackgroundColor3 = Color3.fromRGB(165, 42, 52)
+		EatBtn.Text = "AUTO EAT: OFF"
+		if eatThread then
+			task.cancel(eatThread)
+			eatThread = nil
+		end
+		EatStatus.Text = "State: IDLE | Slot: 1/36"
+		EatRate.Text = "Throughput: 0/s"
+		sendChatNotification("SHADOW HUB | Fast Auto Eat OFF")
+	end
 end)
 
 local shadowAutoHealEnv = nil
-createToggle(TabAutoEat, "❤️ Shadow Auto Heal", function(state)
-    if state then
-        pcall(function()
-            shadowAutoHealEnv = loadstring(game:HttpGet("https://pastebin.com/raw/tgKtin9L"))()
-        end)
-        sendChatNotification("SHADOW HUB: Shadow Auto Heal Activated!")
-    else
-        pcall(function()
-            if type(shadowAutoHealEnv) == "table" and shadowAutoHealEnv.Disable then
-                shadowAutoHealEnv.Disable()
-            end
-        end)
-        sendChatNotification("SHADOW HUB: Shadow Auto Heal Deactivated!")
-    end
+createPillToggle(TabEat, "Shadow Auto Heal", false, function(state)
+	if state then
+		pcall(function()
+			shadowAutoHealEnv = loadstring(game:HttpGet("https://pastebin.com/raw/tgKtin9L"))()
+		end)
+		sendChatNotification("SHADOW HUB | Shadow Auto Heal ON")
+	else
+		pcall(function()
+			if type(shadowAutoHealEnv) == "table" and shadowAutoHealEnv.Disable then
+				shadowAutoHealEnv.Disable()
+			end
+		end)
+		sendChatNotification("SHADOW HUB | Shadow Auto Heal OFF")
+	end
 end)
 
 -- ============================================================
 -- TAB 4: UTILITIES
 -- ============================================================
-local DupeFrame = Instance.new("Frame")
-DupeFrame.Size = UDim2.new(1, -6, 0, 50)
-DupeFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-DupeFrame.Parent = TabUtility
-Instance.new("UICorner", DupeFrame).CornerRadius = UDim.new(0, 6)
-
-local DupeLabel = Instance.new("TextLabel")
-DupeLabel.Size = UDim2.new(0.6, 0, 1, 0)
-DupeLabel.Position = UDim2.new(0, 8, 0, 0)
-DupeLabel.BackgroundTransparency = 1
-DupeLabel.Text = "🛡️ SHADOW DUPE MODE"
-DupeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-DupeLabel.TextSize = 11
-DupeLabel.Font = Enum.Font.GothamBold
-DupeLabel.TextXAlignment = Enum.TextXAlignment.Left
-DupeLabel.Parent = DupeFrame
-
-local DupeToggleBtn = Instance.new("TextButton")
-DupeToggleBtn.Size = UDim2.new(0, 45, 0, 22)
-DupeToggleBtn.Position = UDim2.new(1, -52, 0.5, -11)
-DupeToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-DupeToggleBtn.Text = "⚡"
-DupeToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-DupeToggleBtn.Font = Enum.Font.GothamBold
-DupeToggleBtn.TextSize = 14
-DupeToggleBtn.Parent = DupeFrame
-Instance.new("UICorner", DupeToggleBtn).CornerRadius = UDim.new(0, 11)
-
-local DupeStroke = Instance.new("UIStroke")
-DupeStroke.Thickness = 1.2
-DupeStroke.Parent = DupeToggleBtn
-RunService.RenderStepped:Connect(function()
-    DupeStroke.Color = rgbColor
-end)
-
+-- 1. Shadow Dupe Mode
 local isDupeEnabled = false
 local dupeParts = {}
 local dupeRootPart, dupeHumanoid
-local function updateDupeData()
-    local c = LocalPlayer.Character
-    if c then
-        dupeRootPart = c:FindFirstChild("HumanoidRootPart")
-        dupeHumanoid = c:FindFirstChildOfClass("Humanoid")
-        dupeParts = {}
-        for _, v in pairs(c:GetDescendants()) do
-            if v:IsA("BasePart") and v.Transparency == 0 then
-                table.insert(dupeParts, v)
-            end
-        end
-    end
-end
-LocalPlayer.CharacterAdded:Connect(function(newChar)
-    newChar:WaitForChild("HumanoidRootPart", 5)
-    isDupeEnabled = false
-    DupeToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-    DupeToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-    DupeToggleBtn.Text = "⚡"
-    task.wait(1)
-    updateDupeData()
-end)
-updateDupeData()
+local dupeToggleApi = nil
 
-local function toggleDupeMode()
-    isDupeEnabled = not isDupeEnabled
-    if isDupeEnabled then
-        DupeToggleBtn.BackgroundColor3 = rgbColor
-        DupeToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        DupeToggleBtn.Text = "⚔️"
-    else
-        DupeToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-        DupeToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-        DupeToggleBtn.Text = "⚡"
-    end
-    for _, v in pairs(dupeParts) do
-        if v and v.Parent then
-            v.Transparency = isDupeEnabled and 0.5 or 0
-        end
-    end
-    notifyToggle("Shadow Dupe Mode", isDupeEnabled)
+local function refreshDupeCharacter()
+	local c = LocalPlayer.Character
+	if c then
+		dupeRootPart = c:FindFirstChild("HumanoidRootPart")
+		dupeHumanoid = c:FindFirstChildOfClass("Humanoid")
+		dupeParts = {}
+		for _, v in ipairs(c:GetDescendants()) do
+			if v:IsA("BasePart") and v.Transparency == 0 then
+				table.insert(dupeParts, v)
+			end
+		end
+	end
 end
-DupeToggleBtn.MouseButton1Click:Connect(toggleDupeMode)
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+	newChar:WaitForChild("HumanoidRootPart", 5)
+	isDupeEnabled = false
+	if dupeToggleApi then
+		dupeToggleApi.Set(false)
+	end
+	task.wait(0.5)
+	refreshDupeCharacter()
+end)
+refreshDupeCharacter()
+
+local function setDupeState(nextState)
+	isDupeEnabled = nextState
+	if dupeToggleApi then
+		dupeToggleApi.Set(isDupeEnabled)
+	end
+	for _, v in ipairs(dupeParts) do
+		if v and v.Parent then
+			v.Transparency = isDupeEnabled and 0.5 or 0
+		end
+	end
+	notifyToggle("Shadow Dupe Mode", isDupeEnabled)
+end
+
+dupeToggleApi = createPillToggle(TabUtils, "Shadow Dupe Mode [Key: G]", false, function(state)
+	setDupeState(state)
+end)
 
 local dupeConnections = {}
-pcall(function()
-    dupeConnections[1] = LocalPlayer:GetMouse().KeyDown:Connect(function(key)
-        if key:lower() == "g" then toggleDupeMode() end
-    end)
+dupeConnections[1] = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if not gameProcessed and input.KeyCode == Enum.KeyCode.G then
+		setDupeState(not isDupeEnabled)
+	end
 end)
+
 dupeConnections[2] = RunService.Heartbeat:Connect(function()
-    if isDupeEnabled and dupeRootPart and dupeHumanoid then
-        local oldCF = dupeRootPart.CFrame
-        local oldOffset = dupeHumanoid.CameraOffset
-        local hideCF = oldCF * CFrame.new(0, -200000, 0)
-        dupeRootPart.CFrame = hideCF
-        dupeHumanoid.CameraOffset = hideCF:ToObjectSpace(CFrame.new(oldCF.Position)).Position
-        RunService.RenderStepped:Wait()
-        dupeRootPart.CFrame = oldCF
-        dupeHumanoid.CameraOffset = oldOffset
-    end
+	if isDupeEnabled and dupeRootPart and dupeHumanoid and dupeRootPart.Parent then
+		local oldCF = dupeRootPart.CFrame
+		local oldOffset = dupeHumanoid.CameraOffset
+		local hideCF = oldCF * CFrame.new(0, -200000, 0)
+		dupeRootPart.CFrame = hideCF
+		dupeHumanoid.CameraOffset = hideCF:ToObjectSpace(CFrame.new(oldCF.Position)).Position
+		RunService.RenderStepped:Wait()
+		if dupeRootPart and dupeRootPart.Parent then
+			dupeRootPart.CFrame = oldCF
+			dupeHumanoid.CameraOffset = oldOffset
+		end
+	end
 end)
 _G.a = dupeConnections
 
--- Z-Fly Control
+-- 2. SHADOW REMOTE FLY
 local zFlyFlying = false
 local moveForward, moveBackward, moveLeft, moveRight = false, false, false, false
-local zFlyBodyVelocity, zFlyBodyGyro
+local zFlyBV, zFlyBG
 
-local remoteFrame = Instance.new("Frame")
-remoteFrame.Name = "ZFlyRemoteFrame"
-remoteFrame.Size = UDim2.new(0, 140, 0, 140)
-remoteFrame.Position = UDim2.new(0.05, 0, 0.4, 0)
-remoteFrame.BackgroundTransparency = 0.5
-remoteFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-remoteFrame.BorderSizePixel = 0
-remoteFrame.Active = true
-remoteFrame.Draggable = true
-remoteFrame.Visible = false
-remoteFrame.Parent = ScreenGui
-Instance.new("UICorner", remoteFrame).CornerRadius = UDim.new(0, 10)
-
-local function createDpadBtn(name, size, pos, text)
-    local btn = Instance.new("TextButton")
-    btn.Name = name
-    btn.Size = size
-    btn.Position = pos
-    btn.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
-    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    btn.Text = text
-    btn.TextSize = 14
-    btn.Font = Enum.Font.SourceSansBold
-    btn.Parent = remoteFrame
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 4)
-    return btn
+local function resetRemoteDirections()
+	moveForward = false
+	moveBackward = false
+	moveLeft = false
+	moveRight = false
 end
 
-local btnUp = createDpadBtn("Up", UDim2.new(0, 40, 0, 40), UDim2.new(0.5, -20, 0.05, 0), "^")
-local btnDown = createDpadBtn("Down", UDim2.new(0, 40, 0, 40), UDim2.new(0.5, -20, 0.60, 0), "v")
-local btnLeft = createDpadBtn("Left", UDim2.new(0, 40, 0, 40), UDim2.new(0.05, 0, 0.32, 0), "<")
-local btnRight = createDpadBtn("Right", UDim2.new(0, 40, 0, 40), UDim2.new(0.65, 0, 0.32, 0), ">")
+local RemotePad = Instance.new("Frame")
+RemotePad.Name = "ShadowRemotePad"
+RemotePad.Size = UDim2.new(0, 144, 0, 144)
+RemotePad.Position = UDim2.new(0.05, 0, 0.42, 0)
+RemotePad.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+RemotePad.BackgroundTransparency = 0.25
+RemotePad.Active = true
+RemotePad.Draggable = true
+RemotePad.Visible = false
+RemotePad.Parent = ScreenGui
+Instance.new("UICorner", RemotePad).CornerRadius = UDim.new(1, 0)
+local PadStroke = Instance.new("UIStroke")
+PadStroke.Thickness = 1.5
+PadStroke.Parent = RemotePad
+bindRgb(PadStroke, "Color")
 
-btnUp.MouseButton1Down:Connect(function() moveForward = true end)
-btnUp.MouseButton1Up:Connect(function() moveForward = false end)
-btnDown.MouseButton1Down:Connect(function() moveBackward = true end)
-btnDown.MouseButton1Up:Connect(function() moveBackward = false end)
-btnLeft.MouseButton1Down:Connect(function() moveLeft = true end)
-btnLeft.MouseButton1Up:Connect(function() moveLeft = false end)
-btnRight.MouseButton1Down:Connect(function() moveRight = true end)
-btnRight.MouseButton1Up:Connect(function() moveRight = false end)
+local function makePadBtn(name, pos, text)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Size = UDim2.new(0, 38, 0, 38)
+	b.Position = pos
+	b.BackgroundColor3 = Color3.fromRGB(34, 34, 44)
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Text = text
+	b.TextSize = 14
+	b.Font = Enum.Font.GothamBold
+	b.Parent = RemotePad
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+	return b
+end
 
-local ZFlyFrame = Instance.new("Frame")
-ZFlyFrame.Size = UDim2.new(1, -6, 0, 65)
-ZFlyFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-ZFlyFrame.Parent = TabUtility
-Instance.new("UICorner", ZFlyFrame).CornerRadius = UDim.new(0, 6)
+local padUp = makePadBtn("Up", UDim2.new(0.5, -19, 0.06, 0), "W")
+local padDown = makePadBtn("Down", UDim2.new(0.5, -19, 0.66, 0), "S")
+local padLeft = makePadBtn("Left", UDim2.new(0.06, 0, 0.36, 0), "A")
+local padRight = makePadBtn("Right", UDim2.new(0.66, 0, 0.36, 0), "D")
 
-local ZFlyLabel = Instance.new("TextLabel")
-ZFlyLabel.Size = UDim2.new(0.6, 0, 0, 25)
-ZFlyLabel.Position = UDim2.new(0, 8, 0, 4)
-ZFlyLabel.BackgroundTransparency = 1
-ZFlyLabel.Text = "✈️ Z-FLY CONTROL"
-ZFlyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-ZFlyLabel.TextSize = 11
-ZFlyLabel.Font = Enum.Font.GothamBold
-ZFlyLabel.TextXAlignment = Enum.TextXAlignment.Left
-ZFlyLabel.Parent = ZFlyFrame
+padUp.MouseButton1Down:Connect(function() moveForward = true end)
+padUp.MouseButton1Up:Connect(function() moveForward = false end)
+padUp.MouseLeave:Connect(function() moveForward = false end)
 
-local ZFlyToggleBtn = Instance.new("TextButton")
-ZFlyToggleBtn.Size = UDim2.new(0, 90, 0, 22)
-ZFlyToggleBtn.Position = UDim2.new(1, -96, 0, 5)
-ZFlyToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
-ZFlyToggleBtn.Text = "Z-FLY: ⚡"
-ZFlyToggleBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
-ZFlyToggleBtn.Font = Enum.Font.GothamBold
-ZFlyToggleBtn.TextSize = 10
-ZFlyToggleBtn.Parent = ZFlyFrame
-Instance.new("UICorner", ZFlyToggleBtn).CornerRadius = UDim.new(0, 11)
+padDown.MouseButton1Down:Connect(function() moveBackward = true end)
+padDown.MouseButton1Up:Connect(function() moveBackward = false end)
+padDown.MouseLeave:Connect(function() moveBackward = false end)
 
-local ZFlySpeedBox = Instance.new("TextBox")
-ZFlySpeedBox.Size = UDim2.new(1, -16, 0, 24)
-ZFlySpeedBox.Position = UDim2.new(0, 8, 0, 34)
-ZFlySpeedBox.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-ZFlySpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-ZFlySpeedBox.Text = "100"
-ZFlySpeedBox.TextSize = 11
-ZFlySpeedBox.Font = Enum.Font.GothamBold
-ZFlySpeedBox.PlaceholderText = "Fly Speed"
-ZFlySpeedBox.Parent = ZFlyFrame
-Instance.new("UICorner", ZFlySpeedBox).CornerRadius = UDim.new(0, 4)
+padLeft.MouseButton1Down:Connect(function() moveLeft = true end)
+padLeft.MouseButton1Up:Connect(function() moveLeft = false end)
+padLeft.MouseLeave:Connect(function() moveLeft = false end)
 
-ZFlyToggleBtn.MouseButton1Click:Connect(function()
-    zFlyFlying = not zFlyFlying
-    remoteFrame.Visible = zFlyFlying
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    local hrp = char.HumanoidRootPart
-    local humanoid = char:FindFirstChildOfClass("Humanoid")
-    if zFlyFlying then
-        ZFlyToggleBtn.Text = "Z-FLY: ⚔️"
-        ZFlyToggleBtn.TextColor3 = Color3.fromRGB(100, 255, 100)
-        zFlyBodyVelocity = Instance.new("BodyVelocity")
-        zFlyBodyVelocity.Velocity = Vector3.zero
-        zFlyBodyVelocity.MaxForce = Vector3.new(400000, 400000, 400000)
-        zFlyBodyVelocity.Parent = hrp
-        zFlyBodyGyro = Instance.new("BodyGyro")
-        zFlyBodyGyro.P = 10000
-        zFlyBodyGyro.MaxTorque = Vector3.new(400000, 400000, 400000)
-        zFlyBodyGyro.CFrame = hrp.CFrame
-        zFlyBodyGyro.Parent = hrp
-        if humanoid then humanoid.PlatformStand = true end
-    else
-        ZFlyToggleBtn.Text = "Z-FLY: ⚡"
-        ZFlyToggleBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
-        if zFlyBodyVelocity then zFlyBodyVelocity:Destroy() end
-        if zFlyBodyGyro then zFlyBodyGyro:Destroy() end
-        if humanoid then
-            humanoid.PlatformStand = false
-            humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-        end
-    end
-    notifyToggle("Z-Fly", zFlyFlying)
+padRight.MouseButton1Down:Connect(function() moveRight = true end)
+padRight.MouseButton1Up:Connect(function() moveRight = false end)
+padRight.MouseLeave:Connect(function() moveRight = false end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		resetRemoteDirections()
+	end
+end)
+
+local ZFlyBox = Instance.new("Frame")
+ZFlyBox.Size = UDim2.new(1, 0, 0, 42)
+ZFlyBox.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+ZFlyBox.Parent = TabUtils
+Instance.new("UICorner", ZFlyBox).CornerRadius = UDim.new(0, 7)
+
+local ZFlySpeedInput = Instance.new("TextBox")
+ZFlySpeedInput.Size = UDim2.new(1, -16, 0, 26)
+ZFlySpeedInput.Position = UDim2.new(0, 8, 0.5, -13)
+ZFlySpeedInput.BackgroundColor3 = Color3.fromRGB(38, 38, 50)
+ZFlySpeedInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+ZFlySpeedInput.PlaceholderText = "Fly Speed (Default: 100)"
+ZFlySpeedInput.Text = "100"
+ZFlySpeedInput.TextSize = 11
+ZFlySpeedInput.Font = Enum.Font.GothamBold
+ZFlySpeedInput.Parent = ZFlyBox
+Instance.new("UICorner", ZFlySpeedInput).CornerRadius = UDim.new(0, 6)
+
+local function stopZFly()
+	zFlyFlying = false
+	resetRemoteDirections()
+	RemotePad.Visible = false
+	if zFlyBV then zFlyBV:Destroy(); zFlyBV = nil end
+	if zFlyBG then zFlyBG:Destroy(); zFlyBG = nil end
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.PlatformStand = false
+		hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
+end
+
+createPillToggle(TabUtils, "SHADOW REMOTE FLY", false, function(state)
+	zFlyFlying = state
+	resetRemoteDirections()
+	RemotePad.Visible = zFlyFlying
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+	if zFlyFlying and hrp then
+		zFlyBV = Instance.new("BodyVelocity")
+		zFlyBV.Velocity = Vector3.zero
+		zFlyBV.MaxForce = Vector3.new(400000, 400000, 400000)
+		zFlyBV.Parent = hrp
+
+		zFlyBG = Instance.new("BodyGyro")
+		zFlyBG.P = 10000
+		zFlyBG.MaxTorque = Vector3.new(400000, 400000, 400000)
+		zFlyBG.CFrame = hrp.CFrame
+		zFlyBG.Parent = hrp
+
+		if hum then
+			hum.PlatformStand = true
+		end
+	else
+		stopZFly()
+	end
+	notifyToggle("SHADOW REMOTE FLY", zFlyFlying)
 end)
 
 RunService.RenderStepped:Connect(function()
-    if zFlyFlying and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-        local camera = workspace.CurrentCamera
-        local moveDir = Vector3.zero
-        if moveForward then moveDir = moveDir + camera.CFrame.LookVector end
-        if moveBackward then moveDir = moveDir - camera.CFrame.LookVector end
-        if moveLeft then moveDir = moveDir - camera.CFrame.RightVector end
-        if moveRight then moveDir = moveDir + camera.CFrame.RightVector end
-        local currentSpeed = tonumber(ZFlySpeedBox.Text) or 100
-        if zFlyBodyVelocity and zFlyBodyGyro then
-            zFlyBodyVelocity.Velocity = moveDir * currentSpeed
-            zFlyBodyGyro.CFrame = camera.CFrame
-        end
-    end
+	if not zFlyFlying then return end
+	local char = LocalPlayer.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then
+		stopZFly()
+		return
+	end
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+
+	local dir = Vector3.zero
+	if moveForward then dir += cam.CFrame.LookVector end
+	if moveBackward then dir -= cam.CFrame.LookVector end
+	if moveLeft then dir -= cam.CFrame.RightVector end
+	if moveRight then dir += cam.CFrame.RightVector end
+
+	local spd = tonumber(ZFlySpeedInput.Text) or 100
+	if zFlyBV and zFlyBG then
+		if dir.Magnitude > 0 then
+			zFlyBV.Velocity = dir.Unit * spd
+		else
+			zFlyBV.Velocity = Vector3.zero
+		end
+		zFlyBG.CFrame = cam.CFrame
+	end
 end)
 
--- Speed Modifier
+-- 3. Speed Hack
 local speedEnabled = false
 local targetSpeed = 50
-local SpeedFrame = Instance.new("Frame")
-SpeedFrame.Size = UDim2.new(1, -6, 0, 65)
-SpeedFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-SpeedFrame.Parent = TabUtility
-Instance.new("UICorner", SpeedFrame).CornerRadius = UDim.new(0, 6)
 
-local SpeedLabelTxt = Instance.new("TextLabel")
-SpeedLabelTxt.Size = UDim2.new(0.6, 0, 0, 25)
-SpeedLabelTxt.Position = UDim2.new(0, 8, 0, 4)
-SpeedLabelTxt.BackgroundTransparency = 1
-SpeedLabelTxt.Text = "⚡ WalkSpeed: " .. tostring(targetSpeed)
-SpeedLabelTxt.TextColor3 = Color3.fromRGB(255, 255, 255)
-SpeedLabelTxt.TextSize = 11
-SpeedLabelTxt.Font = Enum.Font.GothamBold
-SpeedLabelTxt.TextXAlignment = Enum.TextXAlignment.Left
-SpeedLabelTxt.Parent = SpeedFrame
+local SpeedBox = Instance.new("Frame")
+SpeedBox.Size = UDim2.new(1, 0, 0, 74)
+SpeedBox.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+SpeedBox.Parent = TabUtils
+Instance.new("UICorner", SpeedBox).CornerRadius = UDim.new(0, 7)
 
-local SpeedToggleBtn = Instance.new("TextButton")
-SpeedToggleBtn.Size = UDim2.new(0, 45, 0, 22)
-SpeedToggleBtn.Position = UDim2.new(1, -52, 0, 5)
-SpeedToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-SpeedToggleBtn.Text = "⚡"
-SpeedToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-SpeedToggleBtn.Font = Enum.Font.GothamBold
-SpeedToggleBtn.TextSize = 14
-SpeedToggleBtn.Parent = SpeedFrame
-Instance.new("UICorner", SpeedToggleBtn).CornerRadius = UDim.new(0, 11)
+local SpeedHeader = Instance.new("TextLabel")
+SpeedHeader.Size = UDim2.new(1, -16, 0, 24)
+SpeedHeader.Position = UDim2.new(0, 10, 0, 6)
+SpeedHeader.BackgroundTransparency = 1
+SpeedHeader.Text = "WalkSpeed Target: " .. tostring(targetSpeed)
+SpeedHeader.TextColor3 = Color3.fromRGB(240, 240, 248)
+SpeedHeader.TextSize = 11
+SpeedHeader.Font = Enum.Font.GothamBold
+SpeedHeader.TextXAlignment = Enum.TextXAlignment.Left
+SpeedHeader.Parent = SpeedBox
 
-SpeedToggleBtn.MouseButton1Click:Connect(function()
-    speedEnabled = not speedEnabled
-    if speedEnabled then
-        SpeedToggleBtn.BackgroundColor3 = rgbColor
-        SpeedToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        SpeedToggleBtn.Text = "⚔️"
-    else
-        SpeedToggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-        SpeedToggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
-        SpeedToggleBtn.Text = "⚡"
-        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
-            LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
-        end
-    end
-    notifyToggle("Speed Hack", speedEnabled)
+local function makeSpeedPreset(label, xOffset, width, onClick)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, width, 0, 24)
+	b.Position = UDim2.new(0, xOffset, 0, 38)
+	b.BackgroundColor3 = Color3.fromRGB(40, 40, 52)
+	b.Text = label
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.TextSize = 10
+	b.Font = Enum.Font.GothamBold
+	b.Parent = SpeedBox
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+	b.MouseButton1Click:Connect(onClick)
+end
+
+makeSpeedPreset("-10", 10, 42, function()
+	targetSpeed = math.max(16, targetSpeed - 10)
+	SpeedHeader.Text = "WalkSpeed Target: " .. tostring(targetSpeed)
 end)
 
-local BtnMinus = Instance.new("TextButton")
-BtnMinus.Size = UDim2.new(0, 35, 0, 22)
-BtnMinus.Position = UDim2.new(0, 8, 0, 34)
-BtnMinus.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-BtnMinus.Text = "-10"
-BtnMinus.TextColor3 = Color3.fromRGB(255, 255, 255)
-BtnMinus.Font = Enum.Font.GothamBold
-BtnMinus.TextSize = 10
-BtnMinus.Parent = SpeedFrame
-Instance.new("UICorner", BtnMinus).CornerRadius = UDim.new(0, 4)
-
-local BtnPlus = Instance.new("TextButton")
-BtnPlus.Size = UDim2.new(0, 35, 0, 22)
-BtnPlus.Position = UDim2.new(0, 48, 0, 34)
-BtnPlus.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-BtnPlus.Text = "+10"
-BtnPlus.TextColor3 = Color3.fromRGB(255, 255, 255)
-BtnPlus.Font = Enum.Font.GothamBold
-BtnPlus.TextSize = 10
-BtnPlus.Parent = SpeedFrame
-Instance.new("UICorner", BtnPlus).CornerRadius = UDim.new(0, 4)
-
-local BtnMax = Instance.new("TextButton")
-BtnMax.Size = UDim2.new(0, 65, 0, 22)
-BtnMax.Position = UDim2.new(0, 88, 0, 34)
-BtnMax.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-BtnMax.Text = "Set 100"
-BtnMax.TextColor3 = Color3.fromRGB(255, 255, 255)
-BtnMax.Font = Enum.Font.GothamBold
-BtnMax.TextSize = 10
-BtnMax.Parent = SpeedFrame
-Instance.new("UICorner", BtnMax).CornerRadius = UDim.new(0, 4)
-
-BtnMinus.MouseButton1Click:Connect(function()
-    targetSpeed = math.max(16, targetSpeed - 10)
-    SpeedLabelTxt.Text = "⚡ WalkSpeed: " .. tostring(targetSpeed)
+makeSpeedPreset("+10", 58, 42, function()
+	targetSpeed += 10
+	SpeedHeader.Text = "WalkSpeed Target: " .. tostring(targetSpeed)
 end)
-BtnPlus.MouseButton1Click:Connect(function()
-    targetSpeed = targetSpeed + 10
-    SpeedLabelTxt.Text = "⚡ WalkSpeed: " .. tostring(targetSpeed)
+
+makeSpeedPreset("Set 100", 106, 72, function()
+	targetSpeed = 100
+	SpeedHeader.Text = "WalkSpeed Target: " .. tostring(targetSpeed)
 end)
-BtnMax.MouseButton1Click:Connect(function()
-    targetSpeed = 100
-    SpeedLabelTxt.Text = "⚡ WalkSpeed: " .. tostring(targetSpeed)
+
+createPillToggle(TabUtils, "Speed Hack", false, function(state)
+	speedEnabled = state
+	if not speedEnabled then
+		local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed = 16 end
+	end
+	notifyToggle("Speed Hack", speedEnabled)
 end)
 
 RunService.RenderStepped:Connect(function()
-    if speedEnabled and LocalPlayer.Character then
-        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        if hum then hum.WalkSpeed = targetSpeed end
-    end
+	if speedEnabled and LocalPlayer.Character then
+		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.WalkSpeed ~= targetSpeed then
+			hum.WalkSpeed = targetSpeed
+		end
+	end
 end)
 
--- Noclip
+-- 4. Noclip
 local noclipEnabled = false
 RunService.Stepped:Connect(function()
-    if noclipEnabled and LocalPlayer.Character then
-        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
-            if part:IsA("BasePart") and part.CanCollide then
-                part.CanCollide = false
-            end
-        end
-    end
+	if noclipEnabled and LocalPlayer.Character then
+		for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+			if part:IsA("BasePart") and part.CanCollide then
+				part.CanCollide = false
+			end
+		end
+	end
 end)
-createToggle(TabUtility, "Noclip", function(state)
-    noclipEnabled = state
-    notifyToggle("Noclip", state)
-end)
-
--- God Mode & No Fall Damage
-local godModeEnabled = false
-local godModeConnection = nil
-createToggle(TabUtility, "🛡️ No Fall Damage & God Mode", function(state)
-    godModeEnabled = state
-    if state then
-        pcall(function()
-            local combatNetwork = ReplicatedStorage:FindFirstChild("Systems") and ReplicatedStorage.Systems:FindFirstChild("CombatSystem") and ReplicatedStorage.Systems.CombatSystem:FindFirstChild("Network")
-            if combatNetwork then
-                for _, remoteName in ipairs({"FallDamage", "DrownDamage", "EnteredLava"}) do
-                    local realRemote = combatNetwork:FindFirstChild(remoteName)
-                    if realRemote then
-                        local dummy = Instance.new("RemoteEvent")
-                        dummy.Name = remoteName
-                        dummy.Parent = combatNetwork
-                        realRemote:Destroy()
-                    end
-                end
-            end
-        end)
-        if godModeConnection then godModeConnection:Disconnect() end
-        godModeConnection = RunService.Heartbeat:Connect(function()
-            local char = LocalPlayer.Character
-            if char and char:FindFirstChild("Humanoid") then
-                local hum = char.Humanoid
-                if hum.MaxHealth ~= 100 then hum.MaxHealth = 100 end
-                if hum.Health < 100 then hum.Health = 100 end
-            end
-        end)
-        notifyToggle("No Fall Damage & God Mode", true)
-    else
-        if godModeConnection then godModeConnection:Disconnect(); godModeConnection = nil end
-        notifyToggle("No Fall Damage & God Mode", false)
-    end
+createPillToggle(TabUtils, "Noclip", false, function(state)
+	noclipEnabled = state
+	notifyToggle("Noclip", state)
 end)
 
--- Player ESP
+-- 5. God Mode & No Fall Damage
+local godModeConn = nil
+createPillToggle(TabUtils, "No Fall Damage & God Mode", false, function(state)
+	if state then
+		pcall(function()
+			local combatNet = ReplicatedStorage:FindFirstChild("Systems")
+				and ReplicatedStorage.Systems:FindFirstChild("CombatSystem")
+				and ReplicatedStorage.Systems.CombatSystem:FindFirstChild("Network")
+			if combatNet then
+				for _, remoteName in ipairs({ "FallDamage", "DrownDamage", "EnteredLava" }) do
+					local realRemote = combatNet:FindFirstChild(remoteName)
+					if realRemote then
+						local dummy = Instance.new("RemoteEvent")
+						dummy.Name = remoteName
+						dummy.Parent = combatNet
+						realRemote:Destroy()
+					end
+				end
+			end
+		end)
+		if godModeConn then godModeConn:Disconnect() end
+		godModeConn = RunService.Heartbeat:Connect(function()
+			local char = LocalPlayer.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				if hum.MaxHealth ~= 100 then hum.MaxHealth = 100 end
+				if hum.Health > 0 and hum.Health < 100 then hum.Health = 100 end
+			end
+		end)
+		notifyToggle("No Fall Damage & God Mode", true)
+	else
+		if godModeConn then godModeConn:Disconnect(); godModeConn = nil end
+		notifyToggle("No Fall Damage & God Mode", false)
+	end
+end)
+
+-- 6. Player ESP
 local espEnabled = false
-local function addESP(player)
-    if player == LocalPlayer then return end
-    local function applyHighlight(char)
-        if not espEnabled or not char then return end
-        if not char:FindFirstChild("ShadowESP") then
-            local highlight = Instance.new("Highlight")
-            highlight.Name = "ShadowESP"
-            highlight.FillColor = Color3.fromRGB(255, 255, 255)
-            highlight.OutlineColor = Color3.fromRGB(0, 0, 0)
-            highlight.Parent = char
-        end
-        local hrp = char:WaitForChild("HumanoidRootPart", 5)
-        local hum = char:WaitForChild("Humanoid", 5)
-        if hrp and hum and not hrp:FindFirstChild("ShadowHealthTag") then
-            local bb = Instance.new("BillboardGui")
-            bb.Name = "ShadowHealthTag"
-            bb.Size = UDim2.new(0, 100, 0, 30)
-            bb.AlwaysOnTop = true
-            bb.StudsOffset = Vector3.new(0, 3, 0)
-            bb.Parent = hrp
-            local txt = Instance.new("TextLabel")
-            txt.Size = UDim2.new(1, 0, 1, 0)
-            txt.BackgroundTransparency = 1
-            txt.TextColor3 = Color3.fromRGB(255, 255, 255)
-            txt.TextStrokeTransparency = 0
-            txt.Font = Enum.Font.GothamBold
-            txt.TextSize = 12
-            txt.Text = player.DisplayName .. " [" .. math.floor(hum.Health) .. "/" .. math.floor(hum.MaxHealth) .. " HP]"
-            txt.Parent = bb
-            hum.HealthChanged:Connect(function(newHp)
-                txt.Text = player.DisplayName .. " [" .. math.floor(newHp) .. "/" .. math.floor(hum.MaxHealth) .. " HP]"
-            end)
-        end
-    end
-    if player.Character then applyHighlight(player.Character) end
-    player.CharacterAdded:Connect(applyHighlight)
+local function attachEsp(player)
+	if player == LocalPlayer then return end
+	local function apply(char)
+		if not espEnabled or not char then return end
+		if not char:FindFirstChild("ShadowESP") then
+			local hl = Instance.new("Highlight")
+			hl.Name = "ShadowESP"
+			hl.FillColor = Color3.fromRGB(255, 255, 255)
+			hl.OutlineColor = Color3.fromRGB(0, 0, 0)
+			hl.Parent = char
+		end
+		local hrp = char:WaitForChild("HumanoidRootPart", 5)
+		local hum = char:WaitForChild("Humanoid", 5)
+		if hrp and hum and not hrp:FindFirstChild("ShadowHealthTag") then
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "ShadowHealthTag"
+			bb.Size = UDim2.new(0, 120, 0, 26)
+			bb.AlwaysOnTop = true
+			bb.StudsOffset = Vector3.new(0, 3.2, 0)
+			bb.Parent = hrp
+
+			local txt = Instance.new("TextLabel")
+			txt.Size = UDim2.new(1, 0, 1, 0)
+			txt.BackgroundTransparency = 1
+			txt.TextColor3 = Color3.fromRGB(255, 255, 255)
+			txt.TextStrokeTransparency = 0
+			txt.Font = Enum.Font.GothamBold
+			txt.TextSize = 11
+			txt.Text = string.format("%s [%d/%d HP]", player.DisplayName, math.floor(hum.Health), math.floor(hum.MaxHealth))
+			txt.Parent = bb
+
+			hum.HealthChanged:Connect(function(newHp)
+				if txt and txt.Parent then
+					txt.Text = string.format("%s [%d/%d HP]", player.DisplayName, math.floor(newHp), math.floor(hum.MaxHealth))
+				end
+			end)
+		end
+	end
+	if player.Character then apply(player.Character) end
+	player.CharacterAdded:Connect(apply)
 end
 
-createToggle(TabUtility, "Player ESP (Shows HP)", function(state)
-    espEnabled = state
-    notifyToggle("Player ESP", state)
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer then
-            if state then
-                addESP(p)
-            else
-                if p.Character then
-                    if p.Character:FindFirstChild("ShadowESP") then p.Character.ShadowESP:Destroy() end
-                    local hrp = p.Character:FindFirstChild("HumanoidRootPart")
-                    if hrp and hrp:FindFirstChild("ShadowHealthTag") then hrp.ShadowHealthTag:Destroy() end
-                end
-            end
-        end
-    end
+createPillToggle(TabUtils, "Player ESP (Health Tag)", false, function(state)
+	espEnabled = state
+	notifyToggle("Player ESP", state)
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then
+			if state then
+				attachEsp(p)
+			elseif p.Character then
+				local hl = p.Character:FindFirstChild("ShadowESP")
+				if hl then hl:Destroy() end
+				local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+				local tag = hrp and hrp:FindFirstChild("ShadowHealthTag")
+				if tag then tag:Destroy() end
+			end
+		end
+	end
 end)
 
--- Infinite Jump
+-- 7. Infinite Jump
 local infJumpEnabled = false
 UserInputService.JumpRequest:Connect(function()
-    if infJumpEnabled and LocalPlayer.Character then
-        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-    end
+	if infJumpEnabled and LocalPlayer.Character then
+		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+	end
 end)
-createToggle(TabUtility, "Infinite Jump", function(state)
-    infJumpEnabled = state
-    notifyToggle("Infinite Jump", state)
+createPillToggle(TabUtils, "Infinite Jump", false, function(state)
+	infJumpEnabled = state
+	notifyToggle("Infinite Jump", state)
 end)
 
--- TP to Last Death Position
+-- 8. TP to Last Death
 local TpDeathBtn = Instance.new("TextButton")
-TpDeathBtn.Size = UDim2.new(1, -6, 0, 32)
-TpDeathBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-TpDeathBtn.Text = "💀 TP to Last Death Location"
+TpDeathBtn.Size = UDim2.new(1, 0, 0, 34)
+TpDeathBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+TpDeathBtn.Text = "TP to Last Death Location"
 TpDeathBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 TpDeathBtn.Font = Enum.Font.GothamBold
 TpDeathBtn.TextSize = 11
-TpDeathBtn.Parent = TabUtility
-Instance.new("UICorner", TpDeathBtn).CornerRadius = UDim.new(0, 6)
+TpDeathBtn.Parent = TabUtils
+Instance.new("UICorner", TpDeathBtn).CornerRadius = UDim.new(0, 7)
 
 TpDeathBtn.MouseButton1Click:Connect(function()
-    if lastDeathPosition and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-        LocalPlayer.Character.HumanoidRootPart.CFrame = lastDeathPosition
-        sendChatNotification("RESPECTED ITZ_SHADOW; Teleported to Last Death Position!")
-    else
-        sendChatNotification("RESPECTED ITZ_SHADOW; No Death Position Saved Yet!")
-    end
+	local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if lastDeathPosition and hrp then
+		hrp.CFrame = lastDeathPosition
+		sendChatNotification("SHADOW HUB | Teleported to Last Death")
+	else
+		sendChatNotification("SHADOW HUB | No Death Position Saved")
+	end
 end)
 
--- TP to Other Players
-local TpPlayerFrame = Instance.new("Frame")
-TpPlayerFrame.Size = UDim2.new(1, -6, 0, 65)
-TpPlayerFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-TpPlayerFrame.Parent = TabUtility
-Instance.new("UICorner", TpPlayerFrame).CornerRadius = UDim.new(0, 6)
+-- 9. TP to Other Player
+local TpCard = Instance.new("Frame")
+TpCard.Size = UDim2.new(1, 0, 0, 72)
+TpCard.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+TpCard.Parent = TabUtils
+Instance.new("UICorner", TpCard).CornerRadius = UDim.new(0, 7)
 
-local selectedPlayerIndex = 1
-local TargetPlayerLabel = Instance.new("TextLabel")
-TargetPlayerLabel.Size = UDim2.new(1, -12, 0, 22)
-TargetPlayerLabel.Position = UDim2.new(0, 6, 0, 4)
-TargetPlayerLabel.BackgroundTransparency = 1
-TargetPlayerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-TargetPlayerLabel.TextSize = 11
-TargetPlayerLabel.Font = Enum.Font.GothamBold
-TargetPlayerLabel.Text = "Select Player: None"
-TargetPlayerLabel.Parent = TpPlayerFrame
+local tpIndex = 1
+local TpLabel = Instance.new("TextLabel")
+TpLabel.Size = UDim2.new(1, -16, 0, 22)
+TpLabel.Position = UDim2.new(0, 8, 0, 6)
+TpLabel.BackgroundTransparency = 1
+TpLabel.TextColor3 = Color3.fromRGB(240, 240, 250)
+TpLabel.TextSize = 11
+TpLabel.Font = Enum.Font.GothamBold
+TpLabel.Text = "Target: None"
+TpLabel.Parent = TpCard
 
-local CycleBtn = Instance.new("TextButton")
-CycleBtn.Size = UDim2.new(0, 100, 0, 26)
-CycleBtn.Position = UDim2.new(0, 6, 0, 32)
-CycleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-CycleBtn.Text = "🔄 Next Player"
-CycleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-CycleBtn.Font = Enum.Font.GothamMedium
-CycleBtn.TextSize = 10
-CycleBtn.Parent = TpPlayerFrame
-Instance.new("UICorner", CycleBtn).CornerRadius = UDim.new(0, 4)
+local NextTargetBtn = Instance.new("TextButton")
+NextTargetBtn.Size = UDim2.new(0.46, -10, 0, 28)
+NextTargetBtn.Position = UDim2.new(0, 8, 0, 36)
+NextTargetBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 52)
+NextTargetBtn.Text = "Next Player"
+NextTargetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+NextTargetBtn.Font = Enum.Font.GothamBold
+NextTargetBtn.TextSize = 10
+NextTargetBtn.Parent = TpCard
+Instance.new("UICorner", NextTargetBtn).CornerRadius = UDim.new(0, 5)
 
-local TpExecuteBtn = Instance.new("TextButton")
-TpExecuteBtn.Size = UDim2.new(0, 110, 0, 26)
-TpExecuteBtn.Position = UDim2.new(1, -116, 0, 32)
-TpExecuteBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-TpExecuteBtn.Text = "🚀 TP To Player"
-TpExecuteBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
-TpExecuteBtn.Font = Enum.Font.GothamBold
-TpExecuteBtn.TextSize = 10
-TpExecuteBtn.Parent = TpPlayerFrame
-Instance.new("UICorner", TpExecuteBtn).CornerRadius = UDim.new(0, 4)
+local GoTargetBtn = Instance.new("TextButton")
+GoTargetBtn.Size = UDim2.new(0.46, -10, 0, 28)
+GoTargetBtn.Position = UDim2.new(0.54, 2, 0, 36)
+GoTargetBtn.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+GoTargetBtn.Text = "TP To Player"
+GoTargetBtn.TextColor3 = Color3.fromRGB(15, 15, 20)
+GoTargetBtn.Font = Enum.Font.GothamBold
+GoTargetBtn.TextSize = 10
+GoTargetBtn.Parent = TpCard
+Instance.new("UICorner", GoTargetBtn).CornerRadius = UDim.new(0, 5)
 
-local function getOtherPlayers()
-    local list = {}
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer then table.insert(list, p) end
-    end
-    return list
+local function fetchOtherPlayers()
+	local list = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then
+			table.insert(list, p)
+		end
+	end
+	return list
 end
 
-CycleBtn.MouseButton1Click:Connect(function()
-    local others = getOtherPlayers()
-    if #others == 0 then
-        TargetPlayerLabel.Text = "Select Player: No Other Players Found"
-        return
-    end
-    selectedPlayerIndex = selectedPlayerIndex + 1
-    if selectedPlayerIndex > #others then selectedPlayerIndex = 1 end
-    TargetPlayerLabel.Text = "Select Player: " .. others[selectedPlayerIndex].DisplayName
+NextTargetBtn.MouseButton1Click:Connect(function()
+	local others = fetchOtherPlayers()
+	if #others == 0 then
+		TpLabel.Text = "Target: No Other Players"
+		return
+	end
+	tpIndex = (tpIndex % #others) + 1
+	TpLabel.Text = "Target: " .. others[tpIndex].DisplayName
 end)
 
-TpExecuteBtn.MouseButton1Click:Connect(function()
-    local others = getOtherPlayers()
-    if #others > 0 and others[selectedPlayerIndex] then
-        local targetP = others[selectedPlayerIndex]
-        if targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-            LocalPlayer.Character.HumanoidRootPart.CFrame = targetP.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, -3)
-            sendChatNotification("RESPECTED ITZ_SHADOW; Teleported to " .. targetP.DisplayName)
-        end
-    end
+GoTargetBtn.MouseButton1Click:Connect(function()
+	local others = fetchOtherPlayers()
+	if #others == 0 then return end
+	if tpIndex > #others then tpIndex = 1 end
+	local targetP = others[tpIndex]
+	local targetHrp = targetP and targetP.Character and targetP.Character:FindFirstChild("HumanoidRootPart")
+	local myHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if targetHrp and myHrp then
+		myHrp.CFrame = targetHrp.CFrame * CFrame.new(0, 0, -3)
+		sendChatNotification("SHADOW HUB | Teleported to " .. targetP.DisplayName)
+	end
 end)
 
 -- ============================================================
 -- TAB 5: EXTRA SCRIPTS
 -- ============================================================
-local function createScriptToggle(name, url)
-    createToggle(TabExtraScripts, name, function(state)
-        if state then
-            pcall(function()
-                loadstring(game:HttpGet(url))()
-            end)
-            sendChatNotification("SHADOW HUB: " .. name .. " Executed!")
-        else
-            sendChatNotification("SHADOW HUB: " .. name .. " Toggled Off!")
-        end
-    end)
+local function addExternalScript(name, url)
+	createPillToggle(TabScripts, name, false, function(state)
+		if state then
+			pcall(function()
+				loadstring(game:HttpGet(url))()
+			end)
+			sendChatNotification("SHADOW HUB | Executed " .. name)
+		else
+			sendChatNotification("SHADOW HUB | Toggled Off " .. name)
+		end
+	end)
 end
 
-createScriptToggle("🚀 Vfly", "https://gist.github.com/walt370/0d3e1e30298f0d31c2f7350c880a8b34/raw")
-createScriptToggle("⚙️ Zepen Mods", "https://pastebin.com/raw/0jBHmRsN")
-createScriptToggle("⚔️ Kill Aura V1", "https://raw.githubusercontent.com/mooresource/Dump/refs/heads/main/Source2.lua")
-createScriptToggle("⚔️ Kill Aura V2", "https://rawscripts.net/raw/Voxels-KILL-AURA-213746")
-createScriptToggle("⛏️ Drayvenx", "https://raw.githubusercontent.com/Biem6ondo/RBX_Minecraft/refs/heads/main/main.txt")
-createScriptToggle("👑 SHADOW SUPER GOD MOD", "https://pastebin.com/raw/AP8cNHkK")
-createScriptToggle("📦 Voxel Hub", "https://pastebin.com/raw/JAY9NAz4")
-createScriptToggle("☀️ Sunny Aura", "https://raw.githubusercontent.com/JesterPVO/God-Mode/refs/heads/main/Sunny.Aura-opensource")
-createScriptToggle("🛠️ Skidware", "https://raw.githubusercontent.com/eityum/dfuiyvgfdsygifdsgyuf-duxj/refs/heads/main/scripts/Skidware.lua")
-createScriptToggle("🧩 Huzuzus Voxel", "https://raw.githubusercontent.com/Huzu1213/Voxels-Script/refs/heads/main/Script")
-createScriptToggle("🛡️ Fanta Godmode", "https://raw.githubusercontent.com/follishof/script/refs/heads/main/README.md")
-createScriptToggle("🌐 Voxels United", "https://raw.githubusercontent.com/qwerty635725-a11y/Key_system/main/key")
+addExternalScript("Vfly", "https://gist.github.com/walt370/0d3e1e30298f0d31c2f7350c880a8b34/raw")
+addExternalScript("Zepen Mods", "https://pastebin.com/raw/0jBHmRsN")
+addExternalScript("Kill Aura V1", "https://raw.githubusercontent.com/mooresource/Dump/refs/heads/main/Source2.lua")
+addExternalScript("Kill Aura V2", "https://rawscripts.net/raw/Voxels-KILL-AURA-213746")
+addExternalScript("Drayvenx", "https://raw.githubusercontent.com/Biem6ondo/RBX_Minecraft/refs/heads/main/main.txt")
+addExternalScript("SHADOW SUPER GOD MOD", "https://pastebin.com/raw/AP8cNHkK")
+addExternalScript("Voxel Hub", "https://pastebin.com/raw/JAY9NAz4")
+addExternalScript("Sunny Aura", "https://raw.githubusercontent.com/JesterPVO/God-Mode/refs/heads/main/Sunny.Aura-opensource")
+addExternalScript("Skidware", "https://raw.githubusercontent.com/eityum/dfuiyvgfdsygifdsgyuf-duxj/refs/heads/main/scripts/Skidware.lua")
+addExternalScript("Huzuzus Voxel", "https://raw.githubusercontent.com/Huzu1213/Voxels-Script/refs/heads/main/Script")
+addExternalScript("Fanta Godmode", "https://raw.githubusercontent.com/follishof/script/refs/heads/main/README.md")
+addExternalScript("Voxels United", "https://raw.githubusercontent.com/qwerty635725-a11y/Key_system/main/key")
 
 -- ============================================================
 -- TAB 6: SOCIAL LINKS
 -- ============================================================
-local function createLinkButton(parentPage, labelText, linkUrl)
-    local Btn = Instance.new("TextButton")
-    Btn.Size = UDim2.new(1, -6, 0, 35)
-    Btn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    Btn.Text = labelText
-    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Btn.Font = Enum.Font.GothamMedium
-    Btn.TextSize = 11
-    Btn.Parent = parentPage
-    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 6)
-    
-    Btn.MouseButton1Click:Connect(function()
-        if setclipboard then
-            setclipboard(linkUrl)
-            Btn.Text = "✅ Link Copied to Clipboard!"
-            task.wait(1.5)
-            Btn.Text = labelText
-        else
-            Btn.Text = linkUrl
-        end
-    end)
+local function addCopyLink(label, url)
+	local Btn = Instance.new("TextButton")
+	Btn.Size = UDim2.new(1, 0, 0, 36)
+	Btn.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+	Btn.Text = label
+	Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	Btn.Font = Enum.Font.GothamBold
+	Btn.TextSize = 11
+	Btn.Parent = TabLinks
+	Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 7)
+
+	Btn.MouseButton1Click:Connect(function()
+		if setclipboard then
+			setclipboard(url)
+			Btn.Text = "Copied to Clipboard"
+			task.wait(1.4)
+			Btn.Text = label
+		else
+			Btn.Text = url
+		end
+	end)
 end
 
-createLinkButton(TabLinks, "▶️ Copy YouTube Link", "https://www.youtube.com/@shadowandsasukeplayz")
-createLinkButton(TabLinks, "💬 Copy Discord Server Link", "https://discord.gg/JR7AZZJJF")
-createLinkButton(TabLinks, "💬 Copy WhatsApp Group Link", "https://chat.whatsapp.com/Fu4EBV9jYn2LhBFzG20Mkk?s=cl&p=a&iam=2")
+addCopyLink("Copy YouTube Link", "https://www.youtube.com/@ITZ_SHADOW7862")
+addCopyLink("Copy Discord Server Link", "https://discord.gg/qQvNuSUx5K")
+addCopyLink("Copy WhatsApp Group Link", "https://chat.whatsapp.com/CoiQ7R3cp8QH0Ui6QMIB8A?s=cl&p=a&iam=2")
 
-print("✅ [SHADOW HUB PREMIUM] Fully Optimized & Lag-Free Edition Successfully Loaded!")
+print("[SHADOW HUB PREMIUM] Custom UI & Buffed Edition Loaded Successfully.")
